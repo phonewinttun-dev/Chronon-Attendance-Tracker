@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.9" />
     <PackageReference Include="Google.Apis.Calendar.v3" Version="1.74.0.4154" />
     <PackageReference Include="Hangfire.Core" Version="1.8.23" />
 	<PackageReference Include="BCrypt.Net-Next" Version="4.1.0" />
