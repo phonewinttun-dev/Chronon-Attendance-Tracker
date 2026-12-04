@@ -24,13 +24,19 @@ public class GlobalExceptionMiddleware
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[GlobalExceptionMiddleware] An unhandled exception occurred.");
+            _logger.LogError(ex, "[GlobalExceptionMiddleware] An unhandled exception occurred. CorrelationId: {CorrelationId}", context.TraceIdentifier);
             await HandleExceptionAsync(context, ex);
         }
     }
 
     private Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning("[GlobalExceptionMiddleware] Response has already started. Cannot write error JSON.");
+            return Task.CompletedTask;
+        }
+
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
 
@@ -38,8 +44,9 @@ public class GlobalExceptionMiddleware
         {
             isSuccess = false,
             statusCode = context.Response.StatusCode,
-            message = "[GlobalExceptionMiddleware] Internal Server Error from the custom middleware.",
-            detailed = _env.IsDevelopment() ? exception.Message : null
+            message = "Internal Server Error.",
+            detailed = _env.IsDevelopment() ? exception.Message : null,
+            correlationId = context.TraceIdentifier
         };
 
         return context.Response.WriteAsync(JsonSerializer.Serialize(response));
