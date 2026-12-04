@@ -45,17 +45,28 @@ public class ModuleService : IModuleService
         }
     }
 
+    private bool IsAdmin => _httpContextAccessor?.HttpContext?.User?.IsInRole("Admin") ?? false;
+
+    private bool CanAccess(TblModule module)
+    {
+        if (_httpContextAccessor?.HttpContext == null || IsAdmin) return true;
+        return CurrentUserId.HasValue && module.UserId == CurrentUserId.Value;
+    }
+
     private IQueryable<TblModule> ActiveModuleQuery
     {
         get
         {
-            var userId = CurrentUserId;
             var query = _context.TblModules.AsNoTracking().Include(m => m.Semester).Where(m => !m.IsDeleted);
-            if (userId.HasValue)
+            if (_httpContextAccessor?.HttpContext == null || IsAdmin)
             {
-                query = query.Where(m => m.UserId == userId.Value);
+                return query;
             }
-            return query;
+            if (CurrentUserId.HasValue)
+            {
+                return query.Where(m => m.UserId == CurrentUserId.Value);
+            }
+            return query.Where(_ => false);
         }
     }
 
@@ -106,7 +117,9 @@ public class ModuleService : IModuleService
                                 SemesterName = s.Semester.Name,
                                 DayOfWeek = s.DayOfWeek,
                                 StartTime = s.StartTime,
-                                EndTime = s.EndTime
+                                EndTime = s.EndTime,
+                                EffectiveStartDate = s.EffectiveStartDate,
+                                EffectiveEndDate = s.EffectiveEndDate
                             }).ToList(),
                         m.CreatedAt,
                         m.UpdatedAt
@@ -176,7 +189,9 @@ public class ModuleService : IModuleService
                             SemesterName = s.Semester.Name,
                             DayOfWeek = s.DayOfWeek,
                             StartTime = s.StartTime,
-                            EndTime = s.EndTime
+                            EndTime = s.EndTime,
+                            EffectiveStartDate = s.EffectiveStartDate,
+                            EffectiveEndDate = s.EffectiveEndDate
                         }).ToList(),
                     m.CreatedAt,
                     m.UpdatedAt
@@ -276,6 +291,8 @@ public class ModuleService : IModuleService
                         DayOfWeek = schRequest.DayOfWeek,
                         StartTime = schRequest.StartTime,
                         EndTime = schRequest.EndTime,
+                        EffectiveStartDate = schRequest.EffectiveStartDate,
+                        EffectiveEndDate = schRequest.EffectiveEndDate,
                         IsActive = true,
                         IsDeleted = false
                     };
@@ -310,6 +327,8 @@ public class ModuleService : IModuleService
                         DayOfWeek = s.DayOfWeek,
                         StartTime = s.StartTime,
                         EndTime = s.EndTime,
+                        EffectiveStartDate = s.EffectiveStartDate,
+                        EffectiveEndDate = s.EffectiveEndDate,
                         IsActive = s.IsActive,
                         CreatedAt = s.CreatedAt,
                         UpdatedAt = s.UpdatedAt
@@ -370,7 +389,7 @@ public class ModuleService : IModuleService
         {
             var module = await _context.TblModules.FirstOrDefaultAsync(m => m.Id == id && !m.IsDeleted);
 
-            if (module == null)
+            if (module == null || !CanAccess(module))
             {
                 return Result<ModuleDto>.Failure("Module not found.");
             }
@@ -418,7 +437,7 @@ public class ModuleService : IModuleService
                     }
 
                     var associatedSessions = await _context.TblSessions
-                        .Where(s => toDeleteIds.Contains(s.RecurringScheduleId) && !s.IsDeleted && s.StartDatetime >= DateTime.UtcNow)
+                        .Where(s => toDeleteIds.Contains(s.RecurringScheduleId) && !s.IsDeleted && s.StartDatetime >= DateTime.UtcNow && s.Status == "Not Marked")
                         .ToListAsync();
                     foreach (var session in associatedSessions)
                     {
@@ -437,6 +456,8 @@ public class ModuleService : IModuleService
                             existing.DayOfWeek = schedReq.DayOfWeek;
                             existing.StartTime = schedReq.StartTime;
                             existing.EndTime = schedReq.EndTime;
+                            existing.EffectiveStartDate = schedReq.EffectiveStartDate;
+                            existing.EffectiveEndDate = schedReq.EffectiveEndDate;
                             existing.UpdatedAt = DateTime.UtcNow;
                         }
                     }
@@ -449,6 +470,8 @@ public class ModuleService : IModuleService
                             DayOfWeek = schedReq.DayOfWeek,
                             StartTime = schedReq.StartTime,
                             EndTime = schedReq.EndTime,
+                            EffectiveStartDate = schedReq.EffectiveStartDate,
+                            EffectiveEndDate = schedReq.EffectiveEndDate,
                             IsActive = true,
                             CreatedAt = DateTime.UtcNow,
                             UpdatedAt = DateTime.UtcNow
@@ -494,6 +517,8 @@ public class ModuleService : IModuleService
                     DayOfWeek = s.DayOfWeek,
                     StartTime = s.StartTime,
                     EndTime = s.EndTime,
+                    EffectiveStartDate = s.EffectiveStartDate,
+                    EffectiveEndDate = s.EffectiveEndDate,
                     IsActive = s.IsActive,
                     CreatedAt = s.CreatedAt,
                     UpdatedAt = s.UpdatedAt
@@ -534,7 +559,7 @@ public class ModuleService : IModuleService
         {
             var module = await _context.TblModules.FirstOrDefaultAsync(m => m.Id == id && !m.IsDeleted);
 
-            if (module == null)
+            if (module == null || !CanAccess(module))
             {
                 return Result.Failure("Module not found.");
             }

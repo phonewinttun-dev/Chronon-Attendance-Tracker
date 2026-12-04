@@ -53,22 +53,33 @@ public class ClassSessionService : IClassSessionService
         }
     }
 
+    private bool IsAdmin => _httpContextAccessor?.HttpContext?.User?.IsInRole("Admin") ?? false;
+
+    private bool CanAccess(TblSession session)
+    {
+        if (_httpContextAccessor?.HttpContext == null || IsAdmin) return true;
+        return CurrentUserId.HasValue && session.UserId == CurrentUserId.Value;
+    }
+
     private IQueryable<TblSession> activeSession
     {
         get
         {
-            var userId = CurrentUserId;
             var query = _context.TblSessions
                 .Include(s => s.Module)
                 .Include(s => s.Semester)
                 .AsNoTracking()
                 .Where(s => !s.IsDeleted && (s.Module == null || !s.Module.IsDeleted) && (s.Semester == null || !s.Semester.IsDeleted));
 
-            if (userId.HasValue)
+            if (_httpContextAccessor?.HttpContext == null || IsAdmin)
             {
-                query = query.Where(s => s.UserId == userId.Value);
+                return query;
             }
-            return query;
+            if (CurrentUserId.HasValue)
+            {
+                return query.Where(s => s.UserId == CurrentUserId.Value);
+            }
+            return query.Where(_ => false);
         }
     }
 
@@ -216,12 +227,27 @@ public class ClassSessionService : IClassSessionService
 
             foreach (var schedule in schedules)
             {
-                // Find the first date matching the day of the week constraint mathematically
-                int daysToAdd = ((int)schedule.DayOfWeek - (int)semester.StartDate.DayOfWeek + 7) % 7;
-                var firstDate = semester.StartDate.AddDays(daysToAdd);
+                // Determine effective date bounds for this schedule (with fallback to semester boundaries)
+                var scheduleStartDate = schedule.EffectiveStartDate.HasValue && schedule.EffectiveStartDate.Value > semester.StartDate
+                    ? schedule.EffectiveStartDate.Value
+                    : semester.StartDate;
 
-                // Iterate only over target weekdays up to lectureCutoffDate
-                for (var date = firstDate; date <= lectureCutoffDate; date = date.AddDays(7))
+                var scheduleEndDate = schedule.EffectiveEndDate.HasValue && schedule.EffectiveEndDate.Value < lectureCutoffDate
+                    ? schedule.EffectiveEndDate.Value
+                    : lectureCutoffDate;
+
+                // Skip if date range is invalid
+                if (scheduleStartDate > scheduleEndDate)
+                {
+                    continue;
+                }
+
+                // Find the first date matching the day of the week constraint mathematically
+                int daysToAdd = ((int)schedule.DayOfWeek - (int)scheduleStartDate.DayOfWeek + 7) % 7;
+                var firstDate = scheduleStartDate.AddDays(daysToAdd);
+
+                // Iterate only over target weekdays up to scheduleEndDate
+                for (var date = firstDate; date <= scheduleEndDate; date = date.AddDays(7))
                 {
                     if (!existingSessionsSet.Contains((schedule.Id, date)))
                     {
@@ -337,7 +363,7 @@ public class ClassSessionService : IClassSessionService
         try
         {
             var session = await _context.TblSessions.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
-            if (session == null) return Result.Failure("Session not found.");
+            if (session == null || !CanAccess(session)) return Result.Failure("Session not found.");
 
             // if (DateTime.UtcNow > session.StartDatetime.AddHours(24))
             // {
@@ -385,6 +411,18 @@ public class ClassSessionService : IClassSessionService
 
             var query = _context.TblSessions
                 .Where(s => request.SessionIds.Contains(s.Id) && !s.IsDeleted);
+
+            if (_httpContextAccessor?.HttpContext != null && !IsAdmin)
+            {
+                if (CurrentUserId.HasValue)
+                {
+                    query = query.Where(s => s.UserId == CurrentUserId.Value);
+                }
+                else
+                {
+                    return Result.Failure("Unauthorized access.");
+                }
+            }
 
             var semesterIds = await query
                 .Select(s => s.SemesterId)
@@ -478,7 +516,7 @@ public class ClassSessionService : IClassSessionService
         try
         {
             var session = await _context.TblSessions.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
-            if (session == null) return Result.Failure("Session not found.");
+            if (session == null || !CanAccess(session)) return Result.Failure("Session not found.");
 
             // if (DateTime.UtcNow > session.StartDatetime.AddHours(24))
             // {
@@ -542,7 +580,7 @@ public class ClassSessionService : IClassSessionService
         try
         {
             var session = await _context.TblSessions.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
-            if (session == null) return Result.Failure("Session not found.");
+            if (session == null || !CanAccess(session)) return Result.Failure("Session not found.");
 
             // if (DateTime.UtcNow > session.StartDatetime.AddHours(24))
             // {

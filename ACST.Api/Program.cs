@@ -1,4 +1,6 @@
 using ACST.Api.Extensions;
+using ACST.Api.Filters;
+using ACST.Api.Middleware;
 using ACST.Domain.Features;
 using ACST.Domain.Features.Analytics;
 using ACST.Domain.Features.Notifications;
@@ -94,15 +96,18 @@ try
     builder.Services.AddAuthorization();
 
     // Add CORS policy for Blazor WebApp
+    var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+        ?? new[] { "https://localhost:7094", "http://localhost:5199" };
+
     builder.Services.AddCors(options =>
     {
-        options.AddPolicy("AllowAll",
-            builder =>
-            {
-                builder.AllowAnyOrigin()
-                       .AllowAnyMethod()
-                       .AllowAnyHeader();
-            });
+        options.AddPolicy("AllowAll", policy =>
+        {
+            policy.WithOrigins(allowedOrigins)
+                  .AllowAnyMethod()
+                  .AllowAnyHeader()
+                  .AllowCredentials();
+        });
     });
 
     // Configure Rate Limiting
@@ -117,18 +122,33 @@ try
                     PermitLimit = 5,
                     Window = TimeSpan.FromMinutes(1)
                 }));
+        options.AddPolicy("magic-link-policy", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "anon",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1)
+                }));
     });
 
     var app = builder.Build();
 
+    // Custom Middlewares 
+    app.UseMiddleware<GlobalExceptionMiddleware>();
+    app.UseMiddleware<SecurityHeadersMiddleware>();
+
     // Configure the HTTP request pipeline.
     app.UseCors("AllowAll");
+
+    app.UseSerilogRequestLogging();
 
     if (!app.Environment.IsDevelopment())
     {
         app.UseHttpsRedirection();
     }
 
+    // Enable Swagger and Scalar API Reference across all environments (including Production)
     app.UseSwagger();
     app.MapScalarApiReference(options =>
     {
@@ -140,10 +160,14 @@ try
     });
 
     app.UseAuthentication();
+    app.UseMiddleware<UserContextMiddleware>();
     app.UseAuthorization();
     app.UseRateLimiter();
 
-    app.UseHangfireDashboard();
+    app.UseHangfireDashboard("/hangfire", new DashboardOptions
+    {
+        Authorization = new[] { new HangfireAuthorizationFilter() }
+    });
 
     using (var scope = app.Services.CreateScope())
     {
