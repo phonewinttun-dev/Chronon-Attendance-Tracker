@@ -136,11 +136,12 @@ try
 
     // Custom Middlewares 
     app.UseMiddleware<GlobalExceptionMiddleware>();
-    app.UseMiddleware<RequestLoggingMiddleware>();
-    app.UseMiddleware<CustomHeaderMiddleware>();
+    app.UseMiddleware<SecurityHeadersMiddleware>();
 
     // Configure the HTTP request pipeline.
     app.UseCors("AllowAll");
+
+    app.UseSerilogRequestLogging();
 
     if (!app.Environment.IsDevelopment())
     {
@@ -158,10 +159,8 @@ try
         };
     });
 
-    // Custom JWT Authentication Middleware 
-    app.UseMiddleware<ACST.Api.Middleware.Middleware>();
-
     app.UseAuthentication();
+    app.UseMiddleware<UserContextMiddleware>();
     app.UseAuthorization();
     app.UseRateLimiter();
 
