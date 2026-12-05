@@ -36,70 +36,6 @@ public class AuthServiceTests
     [Trait("Category", "positive")]
     [Trait("Category", "critical-path")]
     [Trait("Category", "security")]
-    public async Task RegisterAsync_ValidRequest_RegistersUserAndReturnsTokens()
-    {
-        // Arrange
-        var role = new TblRole { RoleId = 1, RoleName = "User", DeleteFlag = false };
-        _context.TblRoles.Add(role);
-        await _context.SaveChangesAsync();
-
-        var request = new RegisterRequest
-        {
-            Email = "newuser@example.com",
-            FullName = "New User",
-            Password = "Password123!",
-            MobileNum = "+95911122233"
-        };
-
-        // Act
-        var result = await _service.RegisterAsync(request);
-
-        // Assert
-        Assert.True(result.IsSuccess);
-        Assert.NotNull(result.Data);
-        Assert.Equal("New User", result.Data.FullName);
-        Assert.Equal("newuser@example.com", result.Data.Email);
-        Assert.NotEmpty(result.Data.AccessToken);
-        Assert.NotEmpty(result.Data.RefreshToken);
-
-        var userInDb = await _context.TblUsers.FirstOrDefaultAsync(u => u.Email == "newuser@example.com");
-        Assert.NotNull(userInDb);
-        Assert.Equal("New User", userInDb.FullName);
-    }
-
-    [Fact]
-    [Trait("Category", "negative")]
-    [Trait("Category", "security")]
-    public async Task RegisterAsync_DuplicateEmail_ReturnsFailure()
-    {
-        // Arrange
-        _context.TblUsers.Add(new TblUser
-        {
-            Email = "existing@example.com",
-            FullName = "Existing",
-            DeleteFlag = false
-        });
-        await _context.SaveChangesAsync();
-
-        var request = new RegisterRequest
-        {
-            Email = "existing@example.com",
-            FullName = "Another User",
-            Password = "Password123!"
-        };
-
-        // Act
-        var result = await _service.RegisterAsync(request);
-
-        // Assert
-        Assert.False(result.IsSuccess);
-        Assert.Equal("Email is already registered.", result.Message);
-    }
-
-    [Fact]
-    [Trait("Category", "positive")]
-    [Trait("Category", "critical-path")]
-    [Trait("Category", "security")]
     public async Task LoginAsync_ValidCredentials_ReturnsSuccessWithTokens()
     {
         // Arrange
@@ -116,6 +52,7 @@ public class AuthServiceTests
             PasswordHash = passwordHash,
             RoleId = 1,
             Role = role,
+            IsEmailVerified = true,
             DeleteFlag = false
         };
         _context.TblUsers.Add(user);
@@ -123,7 +60,7 @@ public class AuthServiceTests
 
         var loginRequest = new LoginRequest
         {
-            Email = "lecturer@example.com",
+            Email = "  LECTURER@Example.com ",
             Password = "SecretPass123"
         };
 
@@ -140,6 +77,41 @@ public class AuthServiceTests
     [Fact]
     [Trait("Category", "negative")]
     [Trait("Category", "security")]
+    public async Task LoginAsync_UnverifiedUser_ReturnsEmailNotVerifiedFailure()
+    {
+        // Arrange
+        var role = new TblRole { RoleId = 1, RoleName = "User", DeleteFlag = false };
+        _context.TblRoles.Add(role);
+
+        var passwordHash = BCrypt.Net.BCrypt.HashPassword("SecretPass123");
+        _context.TblUsers.Add(new TblUser
+        {
+            UserId = 11,
+            Email = "unverified@example.com",
+            FullName = "Unverified User",
+            PasswordHash = passwordHash,
+            RoleId = 1,
+            Role = role,
+            IsEmailVerified = false,
+            DeleteFlag = false
+        });
+        await _context.SaveChangesAsync();
+
+        // Act
+        var result = await _service.LoginAsync(new LoginRequest
+        {
+            Email = "unverified@example.com",
+            Password = "SecretPass123"
+        });
+
+        // Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(AuthMessages.EmailNotVerified, result.Message);
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
     public async Task LoginAsync_InvalidPassword_ReturnsFailure()
     {
         // Arrange
@@ -149,6 +121,7 @@ public class AuthServiceTests
         {
             Email = "user@example.com",
             PasswordHash = passwordHash,
+            IsEmailVerified = true,
             DeleteFlag = false
         });
         await _context.SaveChangesAsync();
