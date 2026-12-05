@@ -165,55 +165,105 @@ public class AnalyticsService : IAnalyticsService
             {
                 return Result<DashboardSummaryDto>.Failure("Semester not found.");
             }
-            var cache = await _context.TblSemesterDashboardSummaries
+
+            var semester = await _context.TblSemesters
                 .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.SemesterId == semesterId);
+                .FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted);
 
-            if (cache == null)
+            if (semester == null)
             {
-                await UpdateSemesterDashboardSummaryAsync(semesterId);
-                cache = await _context.TblSemesterDashboardSummaries
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.SemesterId == semesterId);
+                return Result<DashboardSummaryDto>.Failure("Semester not found.");
+            }
 
-                if (cache == null)
+            var baseQuery = _context.TblSessions
+                .AsNoTracking()
+                .Where(s => s.SemesterId == semesterId && !s.IsDeleted && (s.Module == null || !s.Module.IsDeleted) && (s.Semester == null || !s.Semester.IsDeleted));
+
+            var overallStats = await baseQuery
+                .GroupBy(s => 1)
+                .Select(g => new
                 {
-                    return Result<DashboardSummaryDto>.Failure("Semester not found or failed to calculate summary.");
+                    Total = g.Count(),
+                    Present = g.Count(s => s.Status == "Present"),
+                    Absent = g.Count(s => s.Status == "Absent"),
+                    Cancelled = g.Count(s => s.Status == "Cancelled"),
+                    Holiday = g.Count(s => s.Status == "Holiday"),
+                    NotMarked = g.Count(s => s.Status == "Not Marked")
+                })
+                .FirstOrDefaultAsync();
+
+            int total = overallStats?.Total ?? 0;
+            int present = overallStats?.Present ?? 0;
+            int absent = overallStats?.Absent ?? 0;
+            int cancelled = overallStats?.Cancelled ?? 0;
+            int holiday = overallStats?.Holiday ?? 0;
+            int notMarked = overallStats?.NotMarked ?? 0;
+
+            int valid = total - (cancelled + holiday + notMarked);
+            double healthRate = valid > 0 ? Math.Round((double)present / valid * 100, 2) : 0;
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(6.5)); // Myanmar Time
+
+            var todayStats = await baseQuery
+                .Where(s => s.SessionDate == today)
+                .GroupBy(s => 1)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    Present = g.Count(s => s.Status == "Present"),
+                    Absent = g.Count(s => s.Status == "Absent"),
+                    Cancelled = g.Count(s => s.Status == "Cancelled"),
+                    Holiday = g.Count(s => s.Status == "Holiday"),
+                    NotMarked = g.Count(s => s.Status == "Not Marked")
+                })
+                .FirstOrDefaultAsync();
+
+            int todaySessionsCount = todayStats?.Total ?? 0;
+            double? todayAttendanceRate = null;
+            if (todayStats != null)
+            {
+                int todayValid = todayStats.Total - (todayStats.Cancelled + todayStats.Holiday + todayStats.NotMarked);
+                if (todayValid > 0)
+                {
+                    todayAttendanceRate = Math.Round((double)todayStats.Present / todayValid * 100, 2);
                 }
             }
 
+            int upcomingSessionsCount = await baseQuery
+                .CountAsync(s => s.SessionDate > today && s.SessionDate <= today.AddDays(7));
+
             var warnings = new List<string>();
-            try
+            if (healthRate < 60)
             {
-                warnings = JsonSerializer.Deserialize<List<string>>(cache.WarningsJson) ?? new List<string>();
+                warnings.Add("Critical: Overall attendance is below 60%.");
             }
-            catch
+            else if (healthRate < 75)
             {
-                // Fallback silently if deserialization fails
+                warnings.Add("Warning: Overall attendance is below 75%.");
             }
 
             return Result<DashboardSummaryDto>.Success(new DashboardSummaryDto
             {
-                TodaySessionsCount = cache.TodaySessionsCount,
-                UpcomingSessionsCount = cache.UpcomingSessionsCount,
-                SemesterHealthRate = cache.SemesterHealthRate,
+                TodaySessionsCount = todaySessionsCount,
+                UpcomingSessionsCount = upcomingSessionsCount,
+                SemesterHealthRate = healthRate,
                 Warnings = warnings,
-                
-                SemesterName = cache.SemesterName,
-                StartDate = cache.StartDate,
-                EndDate = cache.EndDate,
-                
-                TotalSessions = cache.TotalSessions,
-                PresentSessions = cache.PresentSessions,
-                AbsentSessions = cache.AbsentSessions,
-                LateSessions = cache.LateSessions,
-                CancelledSessions = cache.CancelledSessions,
-                HolidaySessions = cache.HolidaySessions,
-                NotMarkedSessions = cache.TotalSessions - (cache.PresentSessions + cache.AbsentSessions + cache.CancelledSessions + cache.HolidaySessions),
-                ValidSessions = cache.ValidSessions,
-                CalculatedRate = cache.CalculatedRate,
-                TodayAttendanceRate = cache.TodayAttendanceRate,
-                
+
+                SemesterName = semester.Name,
+                StartDate = semester.StartDate,
+                EndDate = semester.EndDate,
+
+                TotalSessions = total,
+                PresentSessions = present,
+                AbsentSessions = absent,
+                LateSessions = 0,
+                CancelledSessions = cancelled,
+                HolidaySessions = holiday,
+                NotMarkedSessions = total - (present + absent + cancelled + holiday),
+                ValidSessions = valid,
+                CalculatedRate = healthRate,
+                TodayAttendanceRate = todayAttendanceRate,
+
                 DailyAttendance = new(),
                 WeeklyAttendance = new(),
                 MonthlyAttendance = new(),
@@ -479,125 +529,6 @@ public class AnalyticsService : IAnalyticsService
         }
     }
     #endregion
-
-    public async Task UpdateSemesterDashboardSummaryAsync(long semesterId)
-    {
-        var semester = await _context.TblSemesters
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted);
-
-        if (semester == null) return;
-
-        var baseQuery = _context.TblSessions
-            .AsNoTracking()
-            .Where(s => s.SemesterId == semesterId && !s.IsDeleted && (s.Module == null || !s.Module.IsDeleted) && (s.Semester == null || !s.Semester.IsDeleted));
-
-        var overallStats = await baseQuery
-            .GroupBy(s => 1)
-            .Select(g => new
-            {
-                Total = g.Count(),
-                Present = g.Count(s => s.Status == "Present"),
-                Absent = g.Count(s => s.Status == "Absent"),
-                Cancelled = g.Count(s => s.Status == "Cancelled"),
-                Holiday = g.Count(s => s.Status == "Holiday"),
-                NotMarked = g.Count(s => s.Status == "Not Marked")
-            })
-            .FirstOrDefaultAsync();
-
-        int total = overallStats?.Total ?? 0;
-        int present = overallStats?.Present ?? 0;
-        int absent = overallStats?.Absent ?? 0;
-        int cancelled = overallStats?.Cancelled ?? 0;
-        int holiday = overallStats?.Holiday ?? 0;
-        int notMarked = overallStats?.NotMarked ?? 0;
-
-        int valid = total - (cancelled + holiday + notMarked);
-        double healthRate = valid > 0 ? Math.Round((double)present / valid * 100, 2) : 0;
-
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(6.5)); // Myanmar Time
-
-        var todayStats = await baseQuery
-            .Where(s => s.SessionDate == today)
-            .GroupBy(s => 1)
-            .Select(g => new
-            {
-                Total = g.Count(),
-                Present = g.Count(s => s.Status == "Present"),
-                Absent = g.Count(s => s.Status == "Absent"),
-                Cancelled = g.Count(s => s.Status == "Cancelled"),
-                Holiday = g.Count(s => s.Status == "Holiday"),
-                NotMarked = g.Count(s => s.Status == "Not Marked")
-            })
-            .FirstOrDefaultAsync();
-
-        int todaySessionsCount = todayStats?.Total ?? 0;
-        double? todayAttendanceRate = null;
-        if (todayStats != null)
-        {
-            int todayValid = todayStats.Total - (todayStats.Cancelled + todayStats.Holiday + todayStats.NotMarked);
-            if (todayValid > 0)
-            {
-                todayAttendanceRate = Math.Round((double)todayStats.Present / todayValid * 100, 2);
-            }
-        }
-
-        int upcomingSessionsCount = await baseQuery
-            .CountAsync(s => s.SessionDate > today && s.SessionDate <= today.AddDays(7));
-
-        var warnings = new List<string>();
-        if (healthRate < 60)
-        {
-            warnings.Add("Critical: Overall attendance is below 60%.");
-        }
-        else if (healthRate < 75)
-        {
-            warnings.Add("Warning: Overall attendance is below 75%.");
-        }
-
-        var summary = await _context.TblSemesterDashboardSummaries
-            .FirstOrDefaultAsync(s => s.SemesterId == semesterId);
-
-        if (summary == null)
-        {
-            summary = new TblSemesterDashboardSummary { SemesterId = semesterId };
-            _context.TblSemesterDashboardSummaries.Add(summary);
-        }
-
-        summary.SemesterName = semester.Name;
-        summary.StartDate = semester.StartDate;
-        summary.EndDate = semester.EndDate;
-        summary.SemesterHealthRate = healthRate;
-        summary.TodaySessionsCount = todaySessionsCount;
-        summary.UpcomingSessionsCount = upcomingSessionsCount;
-        summary.TodayAttendanceRate = todayAttendanceRate;
-        summary.TotalSessions = total;
-        summary.PresentSessions = present;
-        summary.AbsentSessions = absent;
-        summary.LateSessions = 0;
-        summary.CancelledSessions = cancelled;
-        summary.HolidaySessions = holiday;
-        summary.ValidSessions = valid;
-        summary.CalculatedRate = healthRate;
-        summary.WarningsJson = JsonSerializer.Serialize(warnings);
-        summary.UpdatedAt = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task UpdateAllActiveSemesterSummariesAsync()
-    {
-        var activeSemesters = await _context.TblSemesters
-            .AsNoTracking()
-            .Where(s => !s.IsDeleted)
-            .Select(s => s.Id)
-            .ToListAsync();
-
-        foreach (var semesterId in activeSemesters)
-        {
-            await UpdateSemesterDashboardSummaryAsync(semesterId);
-        }
-    }
 
     private record SessionStats(int Total, int Present, int Absent, int Cancelled, int Holiday, int NotMarked)
     {

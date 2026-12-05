@@ -6,7 +6,6 @@ using ACST.Database.ApplicationDbContextModels.Models;
 using ACST.Domain.DTOs.RecurringSchedule;
 using ACST.Shared;
 using Microsoft.EntityFrameworkCore;
-using Hangfire;
 
 using ACST.Domain.Features.ClassSessions;
 using ACST.Domain.Features.GoogleCalendar;
@@ -22,20 +21,17 @@ public class RecurringScheduleService : IRecurringScheduleService
     private readonly AppDbContext _context;
     private readonly IClassSessionService _classSessionService;
     private readonly IGoogleCalendarService _googleCalendarService;
-    private readonly IBackgroundJobClient? _backgroundJobClient;
     private readonly IHttpContextAccessor? _httpContextAccessor;
 
     public RecurringScheduleService(
         AppDbContext context, 
         IClassSessionService classSessionService, 
         IGoogleCalendarService googleCalendarService,
-        IBackgroundJobClient? backgroundJobClient = null,
         IHttpContextAccessor? httpContextAccessor = null)
     {
         _context = context;
         _classSessionService = classSessionService;
         _googleCalendarService = googleCalendarService;
-        _backgroundJobClient = backgroundJobClient;
         _httpContextAccessor = httpContextAccessor;
     }
 

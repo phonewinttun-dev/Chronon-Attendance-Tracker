@@ -1,16 +1,13 @@
 using ACST.Database.ApplicationDbContextModels.Models;
 using ACST.Domain.DTOs.Module;
 using ACST.Domain.DTOs.Semester;
-using ACST.Domain.Features.Analytics;
 using ACST.Domain.Features.GoogleCalendar;
 using ACST.Shared;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Hangfire;
 
 using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
@@ -21,22 +18,16 @@ public class SemesterService : ISemesterService
 {
     private readonly AppDbContext _context;
     private readonly IGoogleCalendarService _googleCalendarService;
-    private readonly IBackgroundJobClient? _backgroundJobClient;
     private readonly IHttpContextAccessor? _httpContextAccessor;
-    private readonly IServiceProvider? _serviceProvider;
 
     public SemesterService(
         AppDbContext context, 
         IGoogleCalendarService googleCalendarService,
-        IBackgroundJobClient? backgroundJobClient = null,
-        IHttpContextAccessor? httpContextAccessor = null,
-        IServiceProvider? serviceProvider = null)
+        IHttpContextAccessor? httpContextAccessor = null)
     {
         _context = context;
         _googleCalendarService = googleCalendarService;
-        _backgroundJobClient = backgroundJobClient;
         _httpContextAccessor = httpContextAccessor;
-        _serviceProvider = serviceProvider;
     }
 
     private int? CurrentUserId
@@ -259,7 +250,6 @@ public class SemesterService : ISemesterService
             await _context.SaveChangesAsync();
 
             // Recalculate dashboard summary
-            await TriggerDashboardSummaryUpdateAsync(semester.Id);
 
             return Result<SemesterDto>.Success(new SemesterDto
             {
@@ -336,7 +326,6 @@ public class SemesterService : ISemesterService
             }
 
             await _context.SaveChangesAsync();
-            await TriggerDashboardSummaryUpdateAsync(id);
 
             return Result.Success("Semester and all its associated modules, schedules, and sessions deleted successfully.");
         }
@@ -346,21 +335,4 @@ public class SemesterService : ISemesterService
         }
     }
     #endregion
-
-    private async Task TriggerDashboardSummaryUpdateAsync(long semesterId)
-    {
-        if (_backgroundJobClient is not null)
-        {
-            _backgroundJobClient.Enqueue<IAnalyticsService>(service => service.UpdateSemesterDashboardSummaryAsync(semesterId));
-        }
-        else if (_serviceProvider is not null)
-        {
-            using var scope = _serviceProvider.CreateScope();
-            var analyticsService = scope.ServiceProvider.GetService<IAnalyticsService>();
-            if (analyticsService is not null)
-            {
-                await analyticsService.UpdateSemesterDashboardSummaryAsync(semesterId);
-            }
-        }
-    }
 }

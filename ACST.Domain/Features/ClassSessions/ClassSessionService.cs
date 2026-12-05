@@ -2,13 +2,10 @@ using ACST.Database.ApplicationDbContextModels.Models;
 using ACST.Domain.DTOs.ClassSession;
 using ACST.Domain.DTOs.Module;
 using ACST.Domain.Features.GoogleCalendar;
-using ACST.Domain.Features.Analytics;
 using ACST.Shared;
-using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking.Internal;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,23 +21,17 @@ public class ClassSessionService : IClassSessionService
     private readonly AppDbContext _context;
     private readonly IGoogleCalendarService _googleCalendarService;
     private readonly IConfiguration? _configuration;
-    private readonly IBackgroundJobClient? _backgroundJobClient;
-    private readonly IServiceProvider? _serviceProvider;
     private readonly IHttpContextAccessor? _httpContextAccessor;
 
     public ClassSessionService(
         AppDbContext context, 
         IGoogleCalendarService googleCalendarService,
         IConfiguration? configuration = null,
-        IBackgroundJobClient? backgroundJobClient = null,
-        IServiceProvider? serviceProvider = null,
         IHttpContextAccessor? httpContextAccessor = null)
     {
         _context = context;
         _googleCalendarService = googleCalendarService;
         _configuration = configuration;
-        _backgroundJobClient = backgroundJobClient;
-        _serviceProvider = serviceProvider;
         _httpContextAccessor = httpContextAccessor;
     }
 
@@ -288,7 +279,6 @@ public class ClassSessionService : IClassSessionService
                 _context.TblSessions.AddRange(newSessions);
                 await _context.SaveChangesAsync();
 
-                await TriggerDashboardSummaryUpdateAsync(request.SemesterId);
 
                 /*
                 if (request.SyncWithGoogleCalendar)
@@ -373,7 +363,6 @@ public class ClassSessionService : IClassSessionService
             session.Status = request.Status;
             await _context.SaveChangesAsync();
 
-            await TriggerDashboardSummaryUpdateAsync(session.SemesterId);
 
             /*
             if (request.Status == "Cancelled" && !string.IsNullOrEmpty(session.GoogleEventId))
@@ -455,7 +444,6 @@ public class ClassSessionService : IClassSessionService
             // Trigger dashboard update for each distinct semester
             foreach (var semId in semesterIds)
             {
-                await TriggerDashboardSummaryUpdateAsync(semId);
             }
 
             return Result.Success($"Successfully updated {updatedCount} session(s).");
@@ -499,7 +487,6 @@ public class ClassSessionService : IClassSessionService
             session.Status = "Present";
             await _context.SaveChangesAsync();
 
-            await TriggerDashboardSummaryUpdateAsync(session.SemesterId);
 
             return Result<string>.Success("Attendance successfully marked.");
         }
@@ -536,7 +523,6 @@ public class ClassSessionService : IClassSessionService
 
             await _context.SaveChangesAsync();
 
-            await TriggerDashboardSummaryUpdateAsync(session.SemesterId);
 
             /*
             if (request.Status == "Cancelled" && !string.IsNullOrEmpty(session.GoogleEventId))
@@ -590,7 +576,6 @@ public class ClassSessionService : IClassSessionService
             session.IsDeleted = true;
             await _context.SaveChangesAsync();
 
-            await TriggerDashboardSummaryUpdateAsync(session.SemesterId);
 
             /*
             if (!string.IsNullOrEmpty(session.GoogleEventId))
@@ -615,21 +600,4 @@ public class ClassSessionService : IClassSessionService
         }
     }
     #endregion
-
-    private async Task TriggerDashboardSummaryUpdateAsync(long semesterId)
-    {
-        if (_backgroundJobClient is not null)
-        {
-            _backgroundJobClient.Enqueue<IAnalyticsService>(service => service.UpdateSemesterDashboardSummaryAsync(semesterId));
-        }
-        else if (_serviceProvider is not null)
-        {
-            using var scope = _serviceProvider.CreateScope();
-            var analyticsService = scope.ServiceProvider.GetService<IAnalyticsService>();
-            if (analyticsService is not null)
-            {
-                await analyticsService.UpdateSemesterDashboardSummaryAsync(semesterId);
-            }
-        }
-    }
 }

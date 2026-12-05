@@ -12,6 +12,4 @@ public interface IAnalyticsService
     Task<Result<DashboardSummaryDto>> GetDashboardSummaryAsync(long semesterId);
     Task<Result<DashboardDailyWeeklyDto>> GetDashboardDailyWeeklyAsync(long semesterId, int? month = null);
     Task<Result<List<ModuleAnalyticsDto>>> GetDashboardModulesAsync(long semesterId, int? month = null);
-    Task UpdateSemesterDashboardSummaryAsync(long semesterId);
-    Task UpdateAllActiveSemesterSummariesAsync();
 }
