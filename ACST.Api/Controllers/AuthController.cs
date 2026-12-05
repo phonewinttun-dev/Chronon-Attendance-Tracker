@@ -2,6 +2,7 @@ using ACST.Api.Middleware;
 using ACST.Domain.DTOs.Auth;
 using ACST.Domain.Features.Auth;
 using ACST.Shared;
+using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -15,16 +16,50 @@ namespace ACST.Api.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
+        private readonly IMediator _mediator;
 
-        public AuthController(IAuthService authService)
+        public AuthController(IAuthService authService, IMediator mediator)
         {
             _authService = authService;
+            _mediator = mediator;
         }
 
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken = default)
         {
-            var result = await _authService.RegisterAsync(request, cancellationToken);
+            var result = await _mediator.Send(request, cancellationToken);
+            if (result.IsFailure) return BadRequest(result);
+            return Ok(result);
+        }
+
+        [HttpPost("verify-email")]
+        public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request, CancellationToken cancellationToken = default)
+        {
+            var result = await _mediator.Send(request, cancellationToken);
+            if (result.IsFailure) return BadRequest(result);
+            return Ok(result);
+        }
+
+        [HttpPost("resend-otp")]
+        public async Task<IActionResult> ResendOtp([FromBody] ResendOtpRequest request, CancellationToken cancellationToken = default)
+        {
+            var result = await _mediator.Send(request, cancellationToken);
+            if (result.IsFailure) return BadRequest(result);
+            return Ok(result);
+        }
+
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken = default)
+        {
+            var result = await _mediator.Send(request, cancellationToken);
+            if (result.IsFailure) return BadRequest(result);
+            return Ok(result);
+        }
+
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken = default)
+        {
+            var result = await _mediator.Send(request, cancellationToken);
             if (result.IsFailure) return BadRequest(result);
             return Ok(result);
         }
@@ -33,7 +68,14 @@ namespace ACST.Api.Controllers
         public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken = default)
         {
             var result = await _authService.LoginAsync(request, cancellationToken);
-            if (result.IsFailure) return BadRequest(result);
+            if (result.IsFailure)
+            {
+                if (result.Message == AuthMessages.EmailNotVerified)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, result);
+                }
+                return BadRequest(result);
+            }
             return Ok(result);
         }
 
