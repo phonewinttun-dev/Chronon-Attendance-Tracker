@@ -30,7 +30,13 @@ builder.Services.AddHttpClient("ChrononApi", client =>
     client.BaseAddress = new Uri(apiBaseUrl);
 })
 .AddHttpMessageHandler<CustomAuthorizationHandler>()
-.AddStandardResilienceHandler();
+.AddStandardResilienceHandler(options =>
+{
+    // Render free cold start can take ~60s
+    options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
+    options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
+    options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
+});
 
 builder.Services.AddScoped(sp =>
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("ChrononApi"));
