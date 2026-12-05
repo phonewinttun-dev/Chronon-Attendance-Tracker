@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 
 namespace ACST.WebApp.Models;
 
@@ -368,5 +369,57 @@ public class UserAccountDto
     public int? RoleId { get; set; }
     public string? RoleName { get; set; }
     public DateTime? CreatedAt { get; set; }
+}
+
+public class RegisterResponseDto
+{
+    public string Email { get; set; } = string.Empty;
+    public bool RequiresVerification { get; set; }
+}
+
+public class VerifyEmailRequestDto
+{
+    [Required(ErrorMessage = "Email is required.")]
+    [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+    public string Email { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Verification code is required.")]
+    [RegularExpression(@"^\d{6}$", ErrorMessage = "Code must be exactly 6 digits.")]
+    public string Code { get; set; } = string.Empty;
+}
+
+public class ResendOtpRequestDto
+{
+    [Required(ErrorMessage = "Email is required.")]
+    [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+    public string Email { get; set; } = string.Empty;
+
+    public string Purpose { get; set; } = string.Empty;
+}
+
+public class ForgotPasswordRequestDto
+{
+    [Required(ErrorMessage = "Email is required.")]
+    [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+    public string Email { get; set; } = string.Empty;
+}
+
+public class ResetPasswordRequestDto
+{
+    [Required(ErrorMessage = "Email is required.")]
+    [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+    public string Email { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Reset code is required.")]
+    [RegularExpression(@"^\d{6}$", ErrorMessage = "Code must be exactly 6 digits.")]
+    public string Code { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "New password is required.")]
+    [MinLength(6, ErrorMessage = "Password must be at least 6 characters.")]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Please confirm your new password.")]
+    [Compare(nameof(NewPassword), ErrorMessage = "Passwords do not match.")]
+    public string ConfirmPassword { get; set; } = string.Empty;
 }
 
