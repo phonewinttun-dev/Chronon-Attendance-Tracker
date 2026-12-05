@@ -65,6 +65,11 @@
                         }
                     </button>
                 </div>
+                <div class="mt-2 text-right">
+                    <a href="forgot-password" class="text-xs font-mono font-bold text-muted-foreground hover:text-foreground hover:underline focus:outline-none focus:ring-2 focus:ring-primary rounded px-1 py-0.5">
+                        Forgot password?
+                    </a>
+                </div>
             </div>
 
             <button type="submit" 
@@ -135,6 +140,13 @@
         {
             var response = await Http.PostAsJsonAsync("api/Auth/login", _loginModel);
             var result = await response.Content.ReadFromJsonAsync<ApiResult<LoginResponseDto>>();
+
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                await Toast.Info("Verification Required", result?.Message ?? "Please verify your email before signing in.");
+                Navigation.NavigateTo($"verify-email?email={Uri.EscapeDataString(_loginModel.Email.Trim())}&from=login");
+                return;
+            }
 
             if (result?.IsSuccess == true && result.Data != null)
             {
