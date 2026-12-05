@@ -151,3 +151,33 @@ BEGIN
     END IF;
 END $$;
 
+-- Migration for Email OTP Registration & Forgot Password
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'TblUser' AND column_name = 'IsEmailVerified') THEN
+    ALTER TABLE public."TblUser" ADD COLUMN "IsEmailVerified" boolean NOT NULL DEFAULT false;
+    UPDATE public."TblUser" SET "IsEmailVerified" = true; -- only on first add (FR-016)
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public."TblOtpCode" (
+  "OtpCodeId" integer GENERATED ALWAYS AS IDENTITY NOT NULL,
+  "UserId" integer NOT NULL,
+  "Purpose" text NOT NULL,
+  "CodeHash" text NOT NULL,
+  "ExpiresAt" timestamp with time zone NOT NULL,
+  "FailedAttempts" integer NOT NULL DEFAULT 0,
+  "ConsumedAt" timestamp with time zone,
+  "CreatedAt" timestamp with time zone DEFAULT now(),
+  "UpdatedAt" timestamp with time zone DEFAULT now(),
+  "DeleteFlag" boolean DEFAULT false,
+  CONSTRAINT tblotpcode_pkey PRIMARY KEY ("OtpCodeId"),
+  CONSTRAINT tblotpcode_user_id_fkey FOREIGN KEY ("UserId") REFERENCES public."TblUser"("UserId"),
+  CONSTRAINT tblotpcode_purpose_check CHECK ("Purpose" IN ('VerifyEmail','ResetPassword'))
+);
+
+CREATE INDEX IF NOT EXISTS ix_tblotpcode_user_purpose_created
+  ON public."TblOtpCode" ("UserId", "Purpose", "CreatedAt" DESC);
+
+
