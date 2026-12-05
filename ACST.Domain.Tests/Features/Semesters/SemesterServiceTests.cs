@@ -344,7 +344,7 @@ public class SemesterServiceTests
         var httpContextAccessor = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = httpContext };
 
         var googleMock = new DisabledGoogleCalendarService(new NullLogger<DisabledGoogleCalendarService>());
-        var secureService = new SemesterService(_context, googleMock, null, httpContextAccessor);
+        var secureService = new SemesterService(_context, googleMock, httpContextAccessor);
 
         // Act
         var result = await secureService.UpdateSemesterAsync(semester.Id, new UpdateSemesterRequest { Name = "Tampered" });
@@ -378,7 +378,7 @@ public class SemesterServiceTests
         var httpContextAccessor = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = httpContext };
 
         var googleMock = new DisabledGoogleCalendarService(new NullLogger<DisabledGoogleCalendarService>());
-        var secureService = new SemesterService(_context, googleMock, null, httpContextAccessor);
+        var secureService = new SemesterService(_context, googleMock, httpContextAccessor);
 
         // Act
         var result = await secureService.DeleteSemesterAsync(semester.Id);
