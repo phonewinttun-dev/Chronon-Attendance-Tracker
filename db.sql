@@ -135,46 +135,6 @@ CREATE TABLE IF NOT EXISTS public."TblSession" (
   CONSTRAINT "FK_TblSession_User" FOREIGN KEY ("UserId") REFERENCES public."TblUser"("UserId") ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS public."TblSemesterDashboardSummary" (
-  "SemesterId" bigint NOT NULL,
-  "SemesterName" text NOT NULL,
-  "StartDate" date NOT NULL,
-  "EndDate" date NOT NULL,
-  "SemesterHealthRate" double precision NOT NULL,
-  "TodaySessionsCount" integer NOT NULL,
-  "UpcomingSessionsCount" integer NOT NULL,
-  "TotalSessions" integer NOT NULL,
-  "PresentSessions" integer NOT NULL,
-  "AbsentSessions" integer NOT NULL,
-  "LateSessions" integer NOT NULL,
-  "CancelledSessions" integer NOT NULL,
-  "HolidaySessions" integer NOT NULL,
-  "ValidSessions" integer NOT NULL,
-  "CalculatedRate" double precision NOT NULL,
-  "TodayAttendanceRate" double precision,
-  "WarningsJson" text NOT NULL DEFAULT '[]'::text,
-  "UpdatedAt" timestamp with time zone NOT NULL DEFAULT now(),
-  "UserId" integer,
-  CONSTRAINT "TblSemesterDashboardSummary_pkey" PRIMARY KEY ("SemesterId"),
-  CONSTRAINT "TblSemesterDashboardSummary_semester_id_fkey" FOREIGN KEY ("SemesterId") REFERENCES public."TblSemester"("Id") ON DELETE CASCADE,
-  CONSTRAINT "FK_TblSemesterDashboardSummary_User" FOREIGN KEY ("UserId") REFERENCES public."TblUser"("UserId") ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS public."TblNotification" (
-  "NotificationId" bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
-  "UserId" integer NOT NULL,
-  "SessionId" bigint,
-  "Title" text NOT NULL,
-  "Message" text NOT NULL,
-  "NotificationType" text NOT NULL,
-  "IsRead" boolean NOT NULL DEFAULT false,
-  "CreatedAt" timestamp with time zone NOT NULL DEFAULT now(),
-  "TriggeredAt" timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT tblnotification_pkey PRIMARY KEY ("NotificationId"),
-  CONSTRAINT "FK_TblNotification_User" FOREIGN KEY ("UserId") REFERENCES public."TblUser" ON DELETE CASCADE,
-  CONSTRAINT "FK_TblNotification_Session" FOREIGN KEY ("SessionId") REFERENCES public."TblSession" ON DELETE CASCADE
-);
-
 -- Migration for existing databases: Time-bound Recurring Schedules
 ALTER TABLE public."TblRecurringSchedule"
 ADD COLUMN IF NOT EXISTS "EffectiveStartDate" date,
