@@ -61,8 +61,6 @@ CREATE TABLE IF NOT EXISTS public."TblHoliday" (
   CONSTRAINT holidays_holiday_date_key UNIQUE ("holiday_date")
 );
 
-CREATE INDEX IF NOT EXISTS idx_tblholiday_date ON public."TblHoliday" ("holiday_date");
-
 CREATE TABLE IF NOT EXISTS public."TblSemester" (
   "Id" bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   "Name" text NOT NULL,
@@ -179,5 +177,17 @@ CREATE TABLE IF NOT EXISTS public."TblOtpCode" (
 
 CREATE INDEX IF NOT EXISTS ix_tblotpcode_user_purpose_created
   ON public."TblOtpCode" ("UserId", "Purpose", "CreatedAt" DESC);
+
+-- Performance Indexes (005-fix-performance-bottlenecks)
+DROP INDEX IF EXISTS public.idx_tblholiday_date;
+
+CREATE INDEX IF NOT EXISTS ix_tbluser_email
+  ON public."TblUser" ("Email");
+
+CREATE INDEX IF NOT EXISTS ix_tblusertoken_refreshtoken
+  ON public."TblUserToken" ("RefreshToken");
+
+CREATE INDEX IF NOT EXISTS ix_tblsession_semester_deleted_date
+  ON public."TblSession" ("SemesterId", "IsDeleted", "SessionDate");
 
 

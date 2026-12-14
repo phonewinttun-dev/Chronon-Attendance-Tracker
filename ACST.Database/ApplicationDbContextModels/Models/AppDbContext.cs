@@ -46,8 +46,6 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.HolidayDate, "holidays_holiday_date_key").IsUnique();
 
-            entity.HasIndex(e => e.HolidayDate, "idx_tblholiday_date");
-
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
@@ -166,6 +164,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.MagicLinkToken, "TblSession_MagicLinkToken_key").IsUnique();
 
+            entity.HasIndex(e => new { e.SemesterId, e.IsDeleted, e.SessionDate }, "ix_tblsession_semester_deleted_date");
+
             entity.Property(e => e.Id).UseIdentityAlwaysColumn();
             entity.Property(e => e.Status).HasDefaultValueSql("'Not Marked'::text");
             entity.Property(e => e.MagicLinkToken).HasDefaultValueSql("uuid_generate_v4()");
@@ -195,6 +195,8 @@ public partial class AppDbContext : DbContext
             entity.HasKey(e => e.UserId).HasName("tbluser_pkey");
 
             entity.ToTable("TblUser");
+
+            entity.HasIndex(e => e.Email, "ix_tbluser_email");
 
             entity.Property(e => e.UserId).UseIdentityAlwaysColumn();
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
@@ -231,6 +233,8 @@ public partial class AppDbContext : DbContext
             entity.HasKey(e => e.UserTokenId).HasName("tblusertoken_pkey");
 
             entity.ToTable("TblUserToken");
+
+            entity.HasIndex(e => e.RefreshToken, "ix_tblusertoken_refreshtoken");
 
             entity.Property(e => e.UserTokenId).UseIdentityAlwaysColumn();
             entity.Property(e => e.IsRevoked).HasDefaultValue(false);
