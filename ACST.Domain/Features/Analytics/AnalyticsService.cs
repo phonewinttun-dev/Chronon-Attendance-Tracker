@@ -13,7 +13,7 @@ using System.Security.Claims;
 
 namespace ACST.Domain.Features.Analytics;
 
-public class AnalyticsService : IAnalyticsService
+public sealed class AnalyticsService : IAnalyticsService
 {
     private readonly AppDbContext _context;
     private readonly IHttpContextAccessor? _httpContextAccessor;
@@ -35,18 +35,25 @@ public class AnalyticsService : IAnalyticsService
 
     private bool IsAdmin => _httpContextAccessor?.HttpContext?.User?.IsInRole("Admin") ?? false;
 
+    private IQueryable<TblSemester> AccessibleSemestersQuery()
+    {
+        var query = _context.TblSemesters.AsNoTracking().Where(s => !s.IsDeleted);
+        if (_httpContextAccessor?.HttpContext != null && !IsAdmin)
+        {
+            if (!CurrentUserId.HasValue)
+            {
+                return query.Where(_ => false);
+            }
+            query = query.Where(s => s.UserId == CurrentUserId.Value);
+        }
+        return query;
+    }
+
     private async Task<bool> CanAccessSemesterAsync(long semesterId)
     {
         if (_httpContextAccessor?.HttpContext == null || IsAdmin) return true;
         if (!CurrentUserId.HasValue) return false;
         return await _context.TblSemesters.AnyAsync(s => s.Id == semesterId && s.UserId == CurrentUserId.Value && !s.IsDeleted);
-    }
-
-    private async Task<bool> CanAccessModuleAsync(long moduleId)
-    {
-        if (_httpContextAccessor?.HttpContext == null || IsAdmin) return true;
-        if (!CurrentUserId.HasValue) return false;
-        return await _context.TblModules.AnyAsync(m => m.Id == moduleId && m.UserId == CurrentUserId.Value && !m.IsDeleted);
     }
 
     #region Get Overall Analytics for attendance 
@@ -103,12 +110,23 @@ public class AnalyticsService : IAnalyticsService
     {
         try
         {
-            if (!await CanAccessSemesterAsync(semesterId) || !await CanAccessModuleAsync(moduleId))
+            if (!await CanAccessSemesterAsync(semesterId))
             {
                 return Result<ModuleAnalyticsDto>.Failure("Module or semester not found.");
             }
-            var module = await _context.TblModules.FindAsync(moduleId);
-            if (module == null) return Result<ModuleAnalyticsDto>.Failure("Module not found.");
+
+            var moduleQuery = _context.TblModules.AsNoTracking().Where(m => m.Id == moduleId && !m.IsDeleted);
+            if (_httpContextAccessor?.HttpContext != null && !IsAdmin)
+            {
+                if (!CurrentUserId.HasValue)
+                {
+                    return Result<ModuleAnalyticsDto>.Failure("Module or semester not found.");
+                }
+                moduleQuery = moduleQuery.Where(m => m.UserId == CurrentUserId.Value);
+            }
+
+            var moduleName = await moduleQuery.Select(m => m.Name).FirstOrDefaultAsync();
+            if (moduleName == null) return Result<ModuleAnalyticsDto>.Failure("Module or semester not found.");
 
             var stats = await _context.TblSessions
                 .AsNoTracking()
@@ -138,7 +156,7 @@ public class AnalyticsService : IAnalyticsService
             return Result<ModuleAnalyticsDto>.Success(new ModuleAnalyticsDto
             {
                 ModuleId = moduleId,
-                ModuleName = module.Name,
+                ModuleName = moduleName,
                 AttendanceRate = Math.Round(rate, 2),
                 TotalPresent = present,
                 TotalAbsent = absent,
@@ -161,14 +179,10 @@ public class AnalyticsService : IAnalyticsService
     {
         try
         {
-            if (!await CanAccessSemesterAsync(semesterId))
-            {
-                return Result<DashboardSummaryDto>.Failure("Semester not found.");
-            }
-
-            var semester = await _context.TblSemesters
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted);
+            var semester = await AccessibleSemestersQuery()
+                .Where(s => s.Id == semesterId)
+                .Select(s => new { s.Name, s.StartDate, s.EndDate })
+                .FirstOrDefaultAsync();
 
             if (semester == null)
             {
@@ -179,8 +193,11 @@ public class AnalyticsService : IAnalyticsService
                 .AsNoTracking()
                 .Where(s => s.SemesterId == semesterId && !s.IsDeleted && (s.Module == null || !s.Module.IsDeleted) && (s.Semester == null || !s.Semester.IsDeleted));
 
-            var overallStats = await baseQuery
-                .GroupBy(s => 1)
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(6.5)); // Myanmar Time
+            var nextWeek = today.AddDays(7);
+
+            var stats = await baseQuery
+                .GroupBy(_ => 1)
                 .Select(g => new
                 {
                     Total = g.Count(),
@@ -188,49 +205,38 @@ public class AnalyticsService : IAnalyticsService
                     Absent = g.Count(s => s.Status == "Absent"),
                     Cancelled = g.Count(s => s.Status == "Cancelled"),
                     Holiday = g.Count(s => s.Status == "Holiday"),
-                    NotMarked = g.Count(s => s.Status == "Not Marked")
+                    NotMarked = g.Count(s => s.Status == "Not Marked"),
+                    TodayTotal = g.Count(s => s.SessionDate == today),
+                    TodayPresent = g.Count(s => s.SessionDate == today && s.Status == "Present"),
+                    TodayCancelled = g.Count(s => s.SessionDate == today && s.Status == "Cancelled"),
+                    TodayHoliday = g.Count(s => s.SessionDate == today && s.Status == "Holiday"),
+                    TodayNotMarked = g.Count(s => s.SessionDate == today && s.Status == "Not Marked"),
+                    UpcomingCount = g.Count(s => s.SessionDate > today && s.SessionDate <= nextWeek)
                 })
                 .FirstOrDefaultAsync();
 
-            int total = overallStats?.Total ?? 0;
-            int present = overallStats?.Present ?? 0;
-            int absent = overallStats?.Absent ?? 0;
-            int cancelled = overallStats?.Cancelled ?? 0;
-            int holiday = overallStats?.Holiday ?? 0;
-            int notMarked = overallStats?.NotMarked ?? 0;
+            int total = stats?.Total ?? 0;
+            int present = stats?.Present ?? 0;
+            int absent = stats?.Absent ?? 0;
+            int cancelled = stats?.Cancelled ?? 0;
+            int holiday = stats?.Holiday ?? 0;
+            int notMarked = stats?.NotMarked ?? 0;
 
             int valid = total - (cancelled + holiday + notMarked);
             double healthRate = valid > 0 ? Math.Round((double)present / valid * 100, 2) : 0;
 
-            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(6.5)); // Myanmar Time
-
-            var todayStats = await baseQuery
-                .Where(s => s.SessionDate == today)
-                .GroupBy(s => 1)
-                .Select(g => new
-                {
-                    Total = g.Count(),
-                    Present = g.Count(s => s.Status == "Present"),
-                    Absent = g.Count(s => s.Status == "Absent"),
-                    Cancelled = g.Count(s => s.Status == "Cancelled"),
-                    Holiday = g.Count(s => s.Status == "Holiday"),
-                    NotMarked = g.Count(s => s.Status == "Not Marked")
-                })
-                .FirstOrDefaultAsync();
-
-            int todaySessionsCount = todayStats?.Total ?? 0;
+            int todaySessionsCount = stats?.TodayTotal ?? 0;
             double? todayAttendanceRate = null;
-            if (todayStats != null)
+            if (stats != null && todaySessionsCount > 0)
             {
-                int todayValid = todayStats.Total - (todayStats.Cancelled + todayStats.Holiday + todayStats.NotMarked);
+                int todayValid = todaySessionsCount - (stats.TodayCancelled + stats.TodayHoliday + stats.TodayNotMarked);
                 if (todayValid > 0)
                 {
-                    todayAttendanceRate = Math.Round((double)todayStats.Present / todayValid * 100, 2);
+                    todayAttendanceRate = Math.Round((double)stats.TodayPresent / todayValid * 100, 2);
                 }
             }
 
-            int upcomingSessionsCount = await baseQuery
-                .CountAsync(s => s.SessionDate > today && s.SessionDate <= today.AddDays(7));
+            int upcomingSessionsCount = stats?.UpcomingCount ?? 0;
 
             var warnings = new List<string>();
             if (healthRate < 60)
@@ -299,29 +305,34 @@ public class AnalyticsService : IAnalyticsService
     {
         try
         {
-            if (!await CanAccessSemesterAsync(semesterId))
-            {
-                return Result<DashboardDailyWeeklyDto>.Failure("Semester not found.");
-            }
             var query = _context.TblSessions
                 .AsNoTracking()
                 .Where(s => s.SemesterId == semesterId && !s.IsDeleted && (s.Module == null || !s.Module.IsDeleted) && (s.Semester == null || !s.Semester.IsDeleted));
 
             if (month.HasValue)
             {
-                var semester = await _context.TblSemesters.FindAsync(semesterId);
-                int year = DateTime.UtcNow.Year;
-                if (semester != null)
+                var semesterDates = await AccessibleSemestersQuery()
+                    .Where(s => s.Id == semesterId)
+                    .Select(s => new { s.StartDate, s.EndDate })
+                    .FirstOrDefaultAsync();
+
+                if (semesterDates == null)
                 {
-                    year = (semester.EndDate.Year > semester.StartDate.Year && month.Value <= semester.EndDate.Month)
-                        ? semester.EndDate.Year
-                        : semester.StartDate.Year;
+                    return Result<DashboardDailyWeeklyDto>.Failure("Semester not found.");
                 }
+
+                int year = (semesterDates.EndDate.Year > semesterDates.StartDate.Year && month.Value <= semesterDates.EndDate.Month)
+                    ? semesterDates.EndDate.Year
+                    : semesterDates.StartDate.Year;
 
                 var startOfMonth = new DateOnly(year, month.Value, 1);
                 var endOfMonth = startOfMonth.AddMonths(1).AddDays(-1);
 
                 query = query.Where(s => s.SessionDate >= startOfMonth && s.SessionDate <= endOfMonth);
+            }
+            else if (!await CanAccessSemesterAsync(semesterId))
+            {
+                return Result<DashboardDailyWeeklyDto>.Failure("Semester not found.");
             }
 
             var dateAggregates = await query
@@ -339,13 +350,13 @@ public class AnalyticsService : IAnalyticsService
 
             // Group by Day of Week
             var dailyBreakdown = new List<DailyAttendanceDto>();
+            var aggsByDayOfWeek = dateAggregates.GroupBy(a => a.Date.DayOfWeek).ToDictionary(g => g.Key);
             var daysOfWeek = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
             foreach (var day in daysOfWeek)
             {
-                var dayAggs = dateAggregates.Where(a => a.Date.DayOfWeek == day).ToList();
-                if (dayAggs.Any())
+                if (aggsByDayOfWeek.TryGetValue(day, out var dayGroup))
                 {
-                    var dStats = CombineAggregates(dayAggs);
+                    var dStats = CombineAggregates(dayGroup);
 
                     dailyBreakdown.Add(new DailyAttendanceDto
                     {
@@ -446,35 +457,40 @@ public class AnalyticsService : IAnalyticsService
     {
         try
         {
-            if (!await CanAccessSemesterAsync(semesterId))
-            {
-                return Result<List<ModuleAnalyticsDto>>.Failure("Semester not found.");
-            }
-            var modules = await _context.TblModules
-                .AsNoTracking()
-                .Where(m => m.SemesterId == semesterId && !m.IsDeleted)
-                .ToListAsync();
-
             var query = _context.TblSessions
                 .AsNoTracking()
                 .Where(s => s.SemesterId == semesterId && !s.IsDeleted && (s.Module == null || !s.Module.IsDeleted) && (s.Semester == null || !s.Semester.IsDeleted));
 
             if (month.HasValue)
             {
-                var semester = await _context.TblSemesters.FindAsync(semesterId);
-                int year = DateTime.UtcNow.Year;
-                if (semester != null)
+                var semesterDates = await AccessibleSemestersQuery()
+                    .Where(s => s.Id == semesterId)
+                    .Select(s => new { s.StartDate, s.EndDate })
+                    .FirstOrDefaultAsync();
+
+                if (semesterDates == null)
                 {
-                    year = (semester.EndDate.Year > semester.StartDate.Year && month.Value <= semester.EndDate.Month)
-                        ? semester.EndDate.Year
-                        : semester.StartDate.Year;
+                    return Result<List<ModuleAnalyticsDto>>.Failure("Semester not found.");
                 }
+
+                int year = (semesterDates.EndDate.Year > semesterDates.StartDate.Year && month.Value <= semesterDates.EndDate.Month)
+                    ? semesterDates.EndDate.Year
+                    : semesterDates.StartDate.Year;
 
                 var startOfMonth = new DateOnly(year, month.Value, 1);
                 var endOfMonth = startOfMonth.AddMonths(1).AddDays(-1);
 
                 query = query.Where(s => s.SessionDate >= startOfMonth && s.SessionDate <= endOfMonth);
             }
+            else if (!await CanAccessSemesterAsync(semesterId))
+            {
+                return Result<List<ModuleAnalyticsDto>>.Failure("Semester not found.");
+            }
+
+            var modules = await _context.TblModules
+                .AsNoTracking()
+                .Where(m => m.SemesterId == semesterId && !m.IsDeleted)
+                .ToListAsync();
 
             var moduleAggregates = await query
                 .GroupBy(s => s.ModuleId)
