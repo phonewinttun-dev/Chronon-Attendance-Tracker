@@ -16,7 +16,7 @@ using System.Security.Claims;
 
 namespace ACST.Domain.Features.ClassSessions;
 
-public class ClassSessionService : IClassSessionService
+public sealed class ClassSessionService : IClassSessionService
 {
     private readonly AppDbContext _context;
     private readonly IGoogleCalendarService _googleCalendarService;
@@ -413,16 +413,6 @@ public class ClassSessionService : IClassSessionService
                 }
             }
 
-            var semesterIds = await query
-                .Select(s => s.SemesterId)
-                .Distinct()
-                .ToListAsync();
-
-            if (!semesterIds.Any())
-            {
-                return Result.Failure("No matching sessions found.");
-            }
-
             int updatedCount;
             if (_context.Database.IsRelational())
             {
@@ -441,9 +431,9 @@ public class ClassSessionService : IClassSessionService
                 updatedCount = sessions.Count;
             }
 
-            // Trigger dashboard update for each distinct semester
-            foreach (var semId in semesterIds)
+            if (updatedCount == 0)
             {
+                return Result.Failure("No matching sessions found.");
             }
 
             return Result.Success($"Successfully updated {updatedCount} session(s).");

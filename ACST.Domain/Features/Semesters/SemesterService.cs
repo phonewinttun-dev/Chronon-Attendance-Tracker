@@ -14,7 +14,7 @@ using System.Security.Claims;
 
 namespace ACST.Domain.Features.Semesters;
 
-public class SemesterService : ISemesterService
+public sealed class SemesterService : ISemesterService
 {
     private readonly AppDbContext _context;
     private readonly IGoogleCalendarService _googleCalendarService;
@@ -234,13 +234,17 @@ public class SemesterService : ISemesterService
             var lectureEnd = semester.LectureEndDate ?? semester.EndDate;
 
             // Automatically soft-delete any sessions falling outside the valid lecture window
-            var outOfRangeSessions = await _context.TblSessions
+            var outOfRangeQuery = _context.TblSessions
                 .Where(s => s.SemesterId == semester.Id && !s.IsDeleted &&
-                           (s.SessionDate < semester.StartDate || s.SessionDate > lectureEnd))
-                .ToListAsync();
+                           (s.SessionDate < semester.StartDate || s.SessionDate > lectureEnd));
 
-            if (outOfRangeSessions.Any())
+            if (_context.Database.IsRelational())
             {
+                await outOfRangeQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true));
+            }
+            else
+            {
+                var outOfRangeSessions = await outOfRangeQuery.ToListAsync();
                 foreach (var s in outOfRangeSessions)
                 {
                     s.IsDeleted = true;

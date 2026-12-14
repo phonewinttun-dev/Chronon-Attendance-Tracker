@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ACST.Domain.Features.RolePermission
 {
-    public class RolePermissionService : IRolePermissionService
+    public sealed class RolePermissionService : IRolePermissionService
     {
         private readonly AppDbContext _context;
 
@@ -17,6 +17,7 @@ namespace ACST.Domain.Features.RolePermission
         public async Task<Result<List<RoleResponse>>> GetRolesAsync()
         {
             var roles = await _context.TblRoles
+                .AsNoTracking()
                 .Where(r => r.DeleteFlag != true)
                 .Select(r => new RoleResponse
                 {
@@ -31,6 +32,7 @@ namespace ACST.Domain.Features.RolePermission
         public async Task<Result<List<PermissionResponse>>> GetPermissionsAsync()
         {
             var permissions = await _context.TblPermissions
+                .AsNoTracking()
                 .Where(p => p.DeleteFlag != true)
                 .Select(p => new PermissionResponse
                 {
@@ -44,15 +46,17 @@ namespace ACST.Domain.Features.RolePermission
 
         public async Task<Result<RolePermissionsResponse>> GetRolePermissionsAsync(int roleId)
         {
-            var role = await _context.TblRoles.FirstOrDefaultAsync(r => r.RoleId == roleId && r.DeleteFlag != true);
+            var role = await _context.TblRoles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r => r.RoleId == roleId && r.DeleteFlag != true);
             if (role == null)
             {
                 return Result<RolePermissionsResponse>.Failure("Role not found.");
             }
 
             var permissions = await _context.TblRolepermissions
+                .AsNoTracking()
                 .Where(rp => rp.RoleId == roleId && rp.DeleteFlag != true && rp.Permission != null)
-                .Include(rp => rp.Permission)
                 .Select(rp => new PermissionResponse
                 {
                     PermissionId = rp.Permission!.PermissionId,
@@ -79,11 +83,16 @@ namespace ACST.Domain.Features.RolePermission
             }
 
             // Remove existing permissions
-            var existing = await _context.TblRolepermissions
-                .Where(rp => rp.RoleId == roleId)
-                .ToListAsync();
-
-            _context.TblRolepermissions.RemoveRange(existing);
+            var existingQuery = _context.TblRolepermissions.Where(rp => rp.RoleId == roleId);
+            if (_context.Database.IsRelational())
+            {
+                await existingQuery.ExecuteDeleteAsync();
+            }
+            else
+            {
+                var existing = await existingQuery.ToListAsync();
+                _context.TblRolepermissions.RemoveRange(existing);
+            }
 
             // Add new permissions in a single database roundtrip
             var validPermissionIds = await _context.TblPermissions
@@ -91,16 +100,13 @@ namespace ACST.Domain.Features.RolePermission
                 .Select(p => p.PermissionId)
                 .ToListAsync();
 
-            foreach (var permissionId in validPermissionIds)
+            var newRolePermissions = validPermissionIds.Select(permissionId => new TblRolepermission
             {
-                var rp = new TblRolepermission
-                {
-                    RoleId = roleId,
-                    PermissionId = permissionId,
-                    DeleteFlag = false
-                };
-                _context.TblRolepermissions.Add(rp);
-            }
+                RoleId = roleId,
+                PermissionId = permissionId,
+                DeleteFlag = false
+            });
+            _context.TblRolepermissions.AddRange(newRolePermissions);
 
             await _context.SaveChangesAsync();
             return Result.Success($"Permissions updated for role {role.RoleName}.");
