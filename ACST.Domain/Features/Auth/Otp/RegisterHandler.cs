@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ACST.Domain.Features.Auth.Otp
 {
-    public class RegisterHandler : IRequestHandler<RegisterRequest, Result<RegisterResponse>>
+    public sealed class RegisterHandler : IRequestHandler<RegisterRequest, Result<RegisterResponse>>
     {
         private readonly AppDbContext _context;
         private readonly OtpService _otpService;
@@ -22,8 +22,7 @@ namespace ACST.Domain.Features.Auth.Otp
             var normalizedEmail = OtpService.NormalizeEmail(request.Email);
             var now = DateTime.UtcNow;
 
-            var existingUser = await _context.TblUsers
-                .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.DeleteFlag != true, cancellationToken);
+            var existingUser = await OtpService.FindActiveUserByEmailAsync(_context, normalizedEmail, cancellationToken: cancellationToken);
 
             TblUser user;
             if (existingUser is not null)

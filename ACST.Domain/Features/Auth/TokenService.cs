@@ -8,7 +8,7 @@ using System.Text;
 
 namespace ACST.Domain.Features.Auth
 {
-    public class TokenService : ITokenService
+    public sealed class TokenService : ITokenService
     {
         private readonly IConfiguration _configuration;
 

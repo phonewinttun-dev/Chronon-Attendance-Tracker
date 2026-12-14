@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ACST.Domain.Features.Auth.Otp
 {
-    public class OtpService
+    public sealed class OtpService
     {
         private const int MaxFailedAttempts = 5;
         private const int CooldownSeconds = 60;
@@ -27,6 +27,23 @@ namespace ACST.Domain.Features.Auth.Otp
         }
 
         public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+        internal static Task<TblUser?> FindActiveUserByEmailAsync(
+            AppDbContext context,
+            string normalizedEmail,
+            bool includeRole = false,
+            CancellationToken cancellationToken = default)
+        {
+            IQueryable<TblUser> query = includeRole
+                ? context.TblUsers.Include(u => u.Role)
+                : context.TblUsers;
+
+            return context.Database.IsRelational()
+                ? query.FirstOrDefaultAsync(u => u.Email == normalizedEmail && u.DeleteFlag != true, cancellationToken)
+                : query.FirstOrDefaultAsync(
+                    u => u.Email != null && string.Equals(u.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase) && u.DeleteFlag != true,
+                    cancellationToken);
+        }
 
         public async Task<Result> IssueAsync(TblUser user, OtpPurpose purpose, CancellationToken ct = default)
         {

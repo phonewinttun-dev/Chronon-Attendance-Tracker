@@ -10,7 +10,7 @@ using System.Text;
 
 namespace ACST.Domain.Features.Auth
 {
-    public class AuthService : IAuthService
+    public sealed class AuthService : IAuthService
     {
         private readonly AppDbContext _context;
         private readonly ITokenService _tokenService;
@@ -27,9 +27,7 @@ namespace ACST.Domain.Features.Auth
         {
             var normalizedEmail = OtpService.NormalizeEmail(request.Email);
 
-            var user = await _context.TblUsers
-                .Include(u => u.Role)
-                .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.DeleteFlag != true, cancellationToken);
+            var user = await OtpService.FindActiveUserByEmailAsync(_context, normalizedEmail, includeRole: true, cancellationToken);
 
             if (user == null || !VerifyPassword(request.Password, user.PasswordHash ?? ""))
             {
@@ -163,8 +161,8 @@ namespace ACST.Domain.Features.Auth
         public async Task<Result<List<UserAccountResponse>>> GetAllUsersAsync(CancellationToken cancellationToken = default)
         {
             var users = await _context.TblUsers
+                .AsNoTracking()
                 .Where(u => u.DeleteFlag != true)
-                .Include(u => u.Role)
                 .Select(u => new UserAccountResponse
                 {
                     UserId = u.UserId,
@@ -224,10 +222,9 @@ namespace ACST.Domain.Features.Auth
             }
         }
 
-        private string HashToken(string token)
+        private static string HashToken(string token)
         {
-            using var sha256 = SHA256.Create();
-            var hashedBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(token));
+            var hashedBytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
             return Convert.ToBase64String(hashedBytes);
         }
 

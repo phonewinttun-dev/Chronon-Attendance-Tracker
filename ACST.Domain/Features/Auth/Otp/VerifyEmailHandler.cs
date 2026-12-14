@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ACST.Domain.Features.Auth.Otp
 {
-    public class VerifyEmailHandler : IRequestHandler<VerifyEmailRequest, Result<LoginResponse>>
+    public sealed class VerifyEmailHandler : IRequestHandler<VerifyEmailRequest, Result<LoginResponse>>
     {
         private readonly AppDbContext _context;
         private readonly OtpService _otpService;
@@ -23,9 +23,7 @@ namespace ACST.Domain.Features.Auth.Otp
         {
             var normalizedEmail = OtpService.NormalizeEmail(request.Email);
 
-            var user = await _context.TblUsers
-                .Include(u => u.Role)
-                .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.DeleteFlag != true, cancellationToken);
+            var user = await OtpService.FindActiveUserByEmailAsync(_context, normalizedEmail, includeRole: true, cancellationToken);
 
             if (user is null || user.IsEmailVerified)
             {
