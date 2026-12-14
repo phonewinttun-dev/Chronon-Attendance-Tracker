@@ -11,7 +11,7 @@ namespace ACST.Api.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [HasPermission(Permissions.Search.View)]
-public class SearchController : ControllerBase
+public sealed class SearchController : ControllerBase
 {
     private readonly ISearchService _searchService;
 

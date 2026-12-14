@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ACST.Domain.Features.Holidays;
 
-public class HolidayService : IHolidayService
+public sealed class HolidayService : IHolidayService
 {
     private readonly AppDbContext _context;
     private readonly IGoogleCalendarService _calendarService;

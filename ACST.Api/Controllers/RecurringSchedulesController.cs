@@ -10,7 +10,7 @@ namespace ACST.Api.Controllers;
 [Authorize]
 [Route("api/modules/{moduleId}/recurring-schedules")]
 [ApiController]
-public class RecurringSchedulesController : ControllerBase
+public sealed class RecurringSchedulesController : ControllerBase
 {
     private readonly IRecurringScheduleService _scheduleService;
 

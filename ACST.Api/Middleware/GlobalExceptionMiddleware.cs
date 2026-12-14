@@ -1,9 +1,8 @@
 using System.Net;
-using System.Text.Json;
 
 namespace ACST.Api.Middleware;
 
-public class GlobalExceptionMiddleware
+public sealed class GlobalExceptionMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
@@ -49,6 +48,6 @@ public class GlobalExceptionMiddleware
             correlationId = context.TraceIdentifier
         };
 
-        return context.Response.WriteAsync(JsonSerializer.Serialize(response));
+        return context.Response.WriteAsJsonAsync(response);
     }
 }

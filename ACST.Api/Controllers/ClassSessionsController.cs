@@ -12,7 +12,7 @@ namespace ACST.Api.Controllers;
 [Authorize]
 [Route("api/[controller]")]
 [ApiController]
-public class ClassSessionsController : ControllerBase
+public sealed class ClassSessionsController : ControllerBase
 {
     private readonly IClassSessionService _sessionService;
 

@@ -11,7 +11,7 @@ namespace ACST.Api.Controllers;
 [Route("api/google-auth")]
 [Route("api/googlecalendar")]
 [ApiController]
-public class GoogleCalendarController : ControllerBase
+public sealed class GoogleCalendarController : ControllerBase
 {
     private readonly IGoogleCalendarService _calendarService;
     private readonly IHolidayService _holidayService;

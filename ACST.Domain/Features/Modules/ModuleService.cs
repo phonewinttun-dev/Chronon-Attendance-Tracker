@@ -13,7 +13,7 @@ using System.Security.Claims;
 
 namespace ACST.Domain.Features.Modules;
 
-public class ModuleService : IModuleService
+public sealed class ModuleService : IModuleService
 {
     private readonly AppDbContext _context;
     private readonly IGoogleCalendarService _googleCalendarService;

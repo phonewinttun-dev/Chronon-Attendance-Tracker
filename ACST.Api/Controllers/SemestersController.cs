@@ -10,7 +10,7 @@ namespace ACST.Api.Controllers;
 [Authorize]
 [Route("api/[controller]")]
 [ApiController]
-public class SemestersController : ControllerBase
+public sealed class SemestersController : ControllerBase
 {
     private readonly ISemesterService _semesterService;
 

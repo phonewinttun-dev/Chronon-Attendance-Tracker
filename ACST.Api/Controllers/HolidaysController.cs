@@ -10,7 +10,7 @@ namespace ACST.Api.Controllers;
 [Authorize]
 [Route("api/[controller]")]
 [ApiController]
-public class HolidaysController : ControllerBase
+public sealed class HolidaysController : ControllerBase
 {
     private readonly IHolidayService _holidayService;
 

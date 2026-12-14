@@ -13,7 +13,7 @@ namespace ACST.Api.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [EnableRateLimiting("auth-policy")]
-    public class AuthController : ControllerBase
+    public sealed class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
         private readonly IMediator _mediator;

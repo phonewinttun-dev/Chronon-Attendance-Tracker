@@ -1,23 +1,14 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using System.Security.Claims;
 
 namespace ACST.Api.Middleware
 {
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true)]
-    public class HasPermissionAttribute : TypeFilterAttribute
-    {
-        public HasPermissionAttribute(string permission) : base(typeof(PermissionFilter))
-        {
-            Arguments = new object[] { permission };
-        }
-    }
-
-    public class PermissionFilter : IAuthorizationFilter
+    public sealed class HasPermissionAttribute : Attribute, IAuthorizationFilter
     {
         private readonly string _permission;
 
-        public PermissionFilter(string permission)
+        public HasPermissionAttribute(string permission)
         {
             _permission = permission;
         }
@@ -32,14 +23,12 @@ namespace ACST.Api.Middleware
             }
 
             // Admin bypasses all checks
-            var isAdmin = user.HasClaim(c => c.Type == ClaimTypes.Role && c.Value == "Admin");
-            if (isAdmin)
+            if (user.IsInRole("Admin"))
             {
                 return;
             }
 
-            var hasPermission = user.HasClaim(c => c.Type == "permission" && c.Value == _permission);
-            if (!hasPermission)
+            if (!user.HasClaim("permission", _permission))
             {
                 context.Result = new ForbidResult();
             }

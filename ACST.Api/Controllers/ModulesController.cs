@@ -10,7 +10,7 @@ namespace ACST.Api.Controllers;
 [Authorize]
 [Route("api/[controller]")]
 [ApiController]
-public class ModulesController : ControllerBase
+public sealed class ModulesController : ControllerBase
 {
     private readonly IModuleService _moduleService;
 

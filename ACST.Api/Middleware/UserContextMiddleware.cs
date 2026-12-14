@@ -2,7 +2,7 @@ using System.Security.Claims;
 
 namespace ACST.Api.Middleware;
 
-public class UserContextMiddleware
+public sealed class UserContextMiddleware
 {
     public const string ContextItemKey = "CurrentUserContext";
     private readonly RequestDelegate _next;
@@ -29,10 +29,15 @@ public class UserContextMiddleware
             var fullName = user.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
             var role = user.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
 
-            var permissions = user.FindAll("permission")
-                .Select(c => c.Value)
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .ToList();
+            List<string>? permissions = null;
+            foreach (var claim in user.Claims)
+            {
+                if (claim.Type == "permission" && !string.IsNullOrWhiteSpace(claim.Value))
+                {
+                    permissions ??= new List<string>();
+                    permissions.Add(claim.Value);
+                }
+            }
 
             var userContext = new CurrentUserContext
             {
@@ -40,7 +45,7 @@ public class UserContextMiddleware
                 Email = email,
                 FullName = fullName,
                 Role = role,
-                Permissions = permissions
+                Permissions = (IReadOnlyList<string>?)permissions ?? Array.Empty<string>()
             };
 
             context.Items[ContextItemKey] = userContext;

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ACST.Domain.Features.GoogleCalendar;
 
-public class DisabledGoogleCalendarService : IGoogleCalendarService
+public sealed class DisabledGoogleCalendarService : IGoogleCalendarService
 {
     private readonly ILogger<DisabledGoogleCalendarService> _logger;
 

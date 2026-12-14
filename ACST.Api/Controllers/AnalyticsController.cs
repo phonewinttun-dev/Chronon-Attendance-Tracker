@@ -10,7 +10,7 @@ namespace ACST.Api.Controllers.Analytics;
 [Route("api/[controller]")]
 [ApiController]
 [HasPermission(Permissions.Analytics.View)]
-public class AnalyticsController : ControllerBase
+public sealed class AnalyticsController : ControllerBase
 {
     private readonly IAnalyticsService _analyticsService;
 

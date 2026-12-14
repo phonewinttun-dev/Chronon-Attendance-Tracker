@@ -16,7 +16,7 @@ using System.Security.Claims;
 
 namespace ACST.Domain.Features.RecurringSchedules;
 
-public class RecurringScheduleService : IRecurringScheduleService
+public sealed class RecurringScheduleService : IRecurringScheduleService
 {
     private readonly AppDbContext _context;
     private readonly IClassSessionService _classSessionService;

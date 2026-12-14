@@ -1,6 +1,6 @@
 namespace ACST.Api.Middleware;
 
-public class SecurityHeadersMiddleware
+public sealed class SecurityHeadersMiddleware
 {
     public const string CorrelationIdHeaderName = "X-Correlation-ID";
     private readonly RequestDelegate _next;

@@ -10,7 +10,7 @@ namespace ACST.Api.Controllers
     [Authorize]
     [Route("api/[controller]")]
     [ApiController]
-    public class RolePermissionController : ControllerBase
+    public sealed class RolePermissionController : ControllerBase
     {
         private readonly IRolePermissionService _rolePermissionService;
 
