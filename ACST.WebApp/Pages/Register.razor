@@ -171,15 +171,13 @@
         try
         {
             var response = await Http.PostAsJsonAsync("api/Auth/register", _registerModel);
-            var result = await response.Content.ReadFromJsonAsync<ApiResult<LoginResponseDto>>();
+            var result = await response.Content.ReadFromJsonAsync<ApiResult<RegisterResponseDto>>();
 
             if (result?.IsSuccess == true && result.Data != null)
             {
-                await Toast.Success("Registration Successful", "Account registered successfully! Redirecting...");
-                
-                await AuthState.SetSessionAsync(result.Data);
-                await Task.Delay(500);
-                Navigation.NavigateTo("dashboard");
+                await Toast.Success("Verification Required", "A 6-digit verification code has been sent to your email.");
+                var targetEmail = string.IsNullOrWhiteSpace(result.Data.Email) ? _registerModel.Email : result.Data.Email;
+                Navigation.NavigateTo($"verify-email?email={Uri.EscapeDataString(targetEmail)}");
             }
             else
             {

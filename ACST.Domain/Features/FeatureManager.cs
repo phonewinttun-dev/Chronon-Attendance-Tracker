@@ -1,6 +1,9 @@
+using System.Net;
+using System.Net.Mail;
 using ACST.Database.ApplicationDbContextModels.Models;
 using ACST.Domain.Features.Analytics;
 using ACST.Domain.Features.Auth;
+using ACST.Domain.Features.Auth.Otp;
 using ACST.Domain.Features.ClassSessions;
 using ACST.Domain.Features.GoogleCalendar;
 using ACST.Domain.Features.Holidays;
@@ -34,6 +37,28 @@ namespace ACST.Domain.Features
             builder.Services.AddHttpContextAccessor();
 
             // Feature Services
+            var emailConfig = builder.Configuration.GetSection("Email");
+            var fromAddress = emailConfig["FromAddress"] ?? "no-reply@chronon.local";
+            var fromName = emailConfig["FromName"] ?? "Chronon";
+            var smtpHost = emailConfig["Host"] ?? string.Empty;
+            var smtpPort = emailConfig.GetValue<int>("Port", 587);
+            var smtpUsername = emailConfig["Username"];
+            var smtpPassword = emailConfig["Password"];
+            var enableSsl = emailConfig.GetValue<bool>("EnableSsl", true);
+
+            builder.Services
+                .AddFluentEmail(fromAddress, fromName)
+                .AddSmtpSender(() => new SmtpClient(smtpHost, smtpPort)
+                {
+                    EnableSsl = enableSsl,
+                    Credentials = string.IsNullOrEmpty(smtpUsername)
+                        ? null
+                        : new NetworkCredential(smtpUsername, smtpPassword)
+                });
+
+            builder.Services.AddMediator(o => o.ServiceLifetime = ServiceLifetime.Scoped);
+            builder.Services.AddScoped<OtpService>();
+
             builder.Services.AddScoped<ITokenService, TokenService>();
             builder.Services.AddScoped<IAuthService, AuthService>();
             builder.Services.AddScoped<IRolePermissionService, RolePermissionService>();

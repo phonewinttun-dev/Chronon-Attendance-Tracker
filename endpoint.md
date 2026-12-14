@@ -13,8 +13,12 @@ This document lists all of the HTTP endpoints defined within the project, detail
 
 | HTTP Verb | Route | Method | Required Permission | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `api/Auth/register` | `Register` | *None (Public)* | Registers a new user account (Rate limited: 5 req/min). |
-| `POST` | `api/Auth/login` | `Login` | *None (Public)* | Authenticates user credentials and issues JWT access token & refresh token (Rate limited: 5 req/min). |
+| `POST` | `api/Auth/register` | `Register` | *None (Public)* | Registers a new unverified user account (or updates an unverified pending account) and emails a 6-digit verification OTP; returns `RegisterResponse` without tokens (Rate limited: 5 req/min). |
+| `POST` | `api/Auth/verify-email` | `VerifyEmail` | *None (Public)* | Verifies the 6-digit registration OTP, activates the account, and issues JWT access & refresh tokens (Rate limited: 5 req/min). |
+| `POST` | `api/Auth/resend-otp` | `ResendOtp` | *None (Public)* | Re-issues a 6-digit OTP for `VerifyEmail` or `ResetPassword` subject to 60 s cooldown and 5/hour cap (Rate limited: 5 req/min). |
+| `POST` | `api/Auth/forgot-password` | `ForgotPassword` | *None (Public)* | Emails a 6-digit password reset OTP for verified accounts; always returns `200 OK` with a neutral message to prevent account enumeration (Rate limited: 5 req/min). |
+| `POST` | `api/Auth/reset-password` | `ResetPassword` | *None (Public)* | Validates the 6-digit reset OTP, updates the user's password, and revokes all existing refresh tokens (Rate limited: 5 req/min). |
+| `POST` | `api/Auth/login` | `Login` | *None (Public)* | Authenticates user credentials and issues JWT access & refresh tokens; returns `403 Forbidden` if the account's email is not yet verified (Rate limited: 5 req/min). |
 | `POST` | `api/Auth/refresh-token` | `RefreshToken` | *None (Public)* | Rotates expired access token using a valid refresh token (Rate limited: 5 req/min). |
 | `GET` | `api/Auth/users` | `GetUsers` | `Permissions.Roles.View` *(Authenticated)* | Retrieves all registered system user accounts. |
 | `DELETE` | `api/Auth/users/{userId}` | `DeleteUser` | `Permissions.Roles.Manage` *(Authenticated)* | Soft deletes a registered system user account. |

@@ -1,5 +1,6 @@
 using ACST.Database.ApplicationDbContextModels.Models;
 using ACST.Domain.DTOs.Auth;
+using ACST.Domain.Features.Auth.Otp;
 using ACST.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -22,59 +23,29 @@ namespace ACST.Domain.Features.Auth
             _configuration = configuration;
         }
 
-        public async Task<Result<LoginResponse>> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
-        {
-            if (await _context.TblUsers.AnyAsync(u => u.Email == request.Email && u.DeleteFlag != true, cancellationToken))
-            {
-                return Result<LoginResponse>.Failure("Email is already registered.");
-            }
-
-            // Always assign default "User" Role on public registration
-            var role = await _context.TblRoles.FirstOrDefaultAsync(r => r.RoleName == "User" && r.DeleteFlag != true, cancellationToken)
-                   ?? await _context.TblRoles.FirstOrDefaultAsync(r => r.DeleteFlag != true, cancellationToken);
-
-            if (role == null)
-            {
-                return Result<LoginResponse>.Failure("Default role 'User' could not be found.");
-            }
-
-            var passwordHash = HashPassword(request.Password);
-
-            var user = new TblUser
-            {
-                Email = request.Email,
-                FullName = request.FullName,
-                MobileNum = request.MobileNum,
-                PasswordHash = passwordHash,
-                RoleId = role.RoleId,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                DeleteFlag = false
-            };
-
-            _context.TblUsers.Add(user);
-            await _context.SaveChangesAsync(cancellationToken);
-
-            // Auto-login newly registered user
-            user.Role = role;
-            return await LoginAsync(new LoginRequest
-            {
-                Email = request.Email,
-                Password = request.Password
-            }, cancellationToken);
-        }
-
         public async Task<Result<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
         {
+            var normalizedEmail = OtpService.NormalizeEmail(request.Email);
+
             var user = await _context.TblUsers
                 .Include(u => u.Role)
-                .FirstOrDefaultAsync(u => u.Email == request.Email && u.DeleteFlag != true, cancellationToken);
+                .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.DeleteFlag != true, cancellationToken);
 
             if (user == null || !VerifyPassword(request.Password, user.PasswordHash ?? ""))
             {
                 return Result<LoginResponse>.Failure("Invalid email or password.");
             }
 
+            if (!user.IsEmailVerified)
+            {
+                return Result<LoginResponse>.Failure(AuthMessages.EmailNotVerified);
+            }
+
+            return await CreateSessionAsync(user, cancellationToken);
+        }
+
+        public async Task<Result<LoginResponse>> CreateSessionAsync(TblUser user, CancellationToken cancellationToken = default)
+        {
             // Retrieve Permissions for user role
             var permissions = await _context.TblRolepermissions
                 .Where(rp => rp.RoleId == user.RoleId && rp.DeleteFlag != true && rp.Permission != null && rp.Permission.PermissionName != null)

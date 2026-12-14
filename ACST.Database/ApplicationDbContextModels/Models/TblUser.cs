@@ -20,7 +20,11 @@ namespace ACST.Database.ApplicationDbContextModels.Models
 
         public bool? DeleteFlag { get; set; }
 
+        public bool IsEmailVerified { get; set; }
+
         public virtual TblRole? Role { get; set; }
+
+        public virtual ICollection<TblOtpcode> TblOtpcodes { get; set; } = new List<TblOtpcode>();
 
         public virtual ICollection<TblUsertoken> TblUsertokens { get; set; } = new List<TblUsertoken>();
 

@@ -16,6 +16,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<TblModule> TblModules { get; set; }
 
+    public virtual DbSet<TblOtpcode> TblOtpcodes { get; set; }
+
     public virtual DbSet<TblPermission> TblPermissions { get; set; }
 
     public virtual DbSet<TblRecurringSchedule> TblRecurringSchedules { get; set; }
@@ -198,10 +200,30 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.DeleteFlag).HasDefaultValue(false);
+            entity.Property(e => e.IsEmailVerified).HasDefaultValue(false);
 
             entity.HasOne(d => d.Role).WithMany(p => p.TblUsers)
                 .HasForeignKey(d => d.RoleId)
                 .HasConstraintName("tbluser_role_id_fkey");
+        });
+
+        modelBuilder.Entity<TblOtpcode>(entity =>
+        {
+            entity.HasKey(e => e.OtpCodeId).HasName("tblotpcode_pkey");
+
+            entity.ToTable("TblOtpCode");
+
+            entity.HasIndex(e => new { e.UserId, e.Purpose, e.CreatedAt }, "ix_tblotpcode_user_purpose_created");
+
+            entity.Property(e => e.OtpCodeId).UseIdentityAlwaysColumn();
+            entity.Property(e => e.FailedAttempts).HasDefaultValue(0);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.DeleteFlag).HasDefaultValue(false);
+
+            entity.HasOne(d => d.User).WithMany(p => p.TblOtpcodes)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("tblotpcode_user_id_fkey");
         });
 
         modelBuilder.Entity<TblUsertoken>(entity =>
