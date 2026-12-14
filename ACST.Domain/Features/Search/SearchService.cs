@@ -7,7 +7,7 @@ using System.Security.Claims;
 
 namespace ACST.Domain.Features.Search
 {
-    public class SearchService : ISearchService
+    public sealed class SearchService : ISearchService
     {
         private readonly AppDbContext _context;
         private readonly IHttpContextAccessor? _httpContextAccessor;
@@ -36,7 +36,6 @@ namespace ACST.Domain.Features.Search
             {
                 var query = _context.TblModules
                     .AsNoTracking()
-                    .Include(m => m.Semester)
                     .Where(m => !m.IsDeleted);
 
                 if (_httpContextAccessor?.HttpContext != null && !IsAdmin)
@@ -58,24 +57,40 @@ namespace ACST.Domain.Features.Search
 
                 if (searchRequest != null)
                 {
+                    bool isNpgsql = _context.Database.IsNpgsql();
                     if (!string.IsNullOrWhiteSpace(searchRequest.Name))
                     {
-                        var term = searchRequest.Name.Trim().ToLower();
-                        query = query.Where(m => 
-                            m.Name.ToLower().Contains(term) ||
-                            m.ModuleCode.ToLower().Contains(term) ||
-                            (m.TeacherName != null && m.TeacherName.ToLower().Contains(term)));
+                        var term = searchRequest.Name.Trim();
+                        if (isNpgsql)
+                        {
+                            var pattern = $"%{term}%";
+                            query = query.Where(m =>
+                                EF.Functions.ILike(m.Name, pattern) ||
+                                EF.Functions.ILike(m.ModuleCode, pattern) ||
+                                (m.TeacherName != null && EF.Functions.ILike(m.TeacherName, pattern)));
+                        }
+                        else
+                        {
+                            query = query.Where(m =>
+                                m.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                                m.ModuleCode.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                                (m.TeacherName != null && m.TeacherName.Contains(term, StringComparison.OrdinalIgnoreCase)));
+                        }
                     }
                     if (!string.IsNullOrWhiteSpace(searchRequest.ModuleCode))
                     {
-                        var code = searchRequest.ModuleCode.Trim().ToLower();
-                        query = query.Where(m => m.ModuleCode.ToLower().Contains(code));
+                        var code = searchRequest.ModuleCode.Trim();
+                        query = isNpgsql
+                            ? query.Where(m => EF.Functions.ILike(m.ModuleCode, $"%{code}%"))
+                            : query.Where(m => m.ModuleCode.Contains(code, StringComparison.OrdinalIgnoreCase));
                     }
                     if (!string.IsNullOrWhiteSpace(searchRequest.TeacherName))
                     {
-                        var teacher = searchRequest.TeacherName.Trim().ToLower();
-                        query = query.Where(m => m.TeacherName != null && m.TeacherName.ToLower().Contains(teacher));
-                    }
+                        var teacher = searchRequest.TeacherName.Trim();
+                        query = isNpgsql
+                            ? query.Where(m => m.TeacherName != null && EF.Functions.ILike(m.TeacherName, $"%{teacher}%"))
+                            : query.Where(m => m.TeacherName != null && m.TeacherName.Contains(teacher, StringComparison.OrdinalIgnoreCase));
+                        }
                 }
 
                 query = query.OrderBy(m => m.Name);
@@ -131,8 +146,10 @@ namespace ACST.Domain.Features.Search
 
                 if (searchRequest != null && !string.IsNullOrWhiteSpace(searchRequest.Name))
                 {
-                    var term = searchRequest.Name.Trim().ToLower();
-                    query = query.Where(s => s.Name.ToLower().Contains(term));
+                    var term = searchRequest.Name.Trim();
+                    query = _context.Database.IsNpgsql()
+                        ? query.Where(s => EF.Functions.ILike(s.Name, $"%{term}%"))
+                        : query.Where(s => s.Name.Contains(term, StringComparison.OrdinalIgnoreCase));
                 }
 
                 query = query.OrderByDescending(s => s.StartDate);
@@ -170,8 +187,6 @@ namespace ACST.Domain.Features.Search
             try
             {
                 var query = _context.TblSessions
-                    .Include(s => s.Module)
-                    .Include(s => s.Semester)
                     .AsNoTracking()
                     .Where(s => !s.IsDeleted && (s.Module == null || !s.Module.IsDeleted) && (s.Semester == null || !s.Semester.IsDeleted));
 
@@ -190,16 +205,25 @@ namespace ACST.Domain.Features.Search
                 if (semesterId.HasValue) query = query.Where(s => s.SemesterId == semesterId.Value);
                 if (moduleId.HasValue) query = query.Where(s => s.ModuleId == moduleId.Value);
 
-                if (searchRequest != null)
+                if (searchRequest != null && !string.IsNullOrWhiteSpace(searchRequest.Name))
                 {
-                    if (!string.IsNullOrWhiteSpace(searchRequest.Name))
+                    var term = searchRequest.Name.Trim();
+                    if (_context.Database.IsNpgsql())
                     {
-                        var term = searchRequest.Name.Trim().ToLower();
-                        query = query.Where(s => 
-                            (s.Module != null && s.Module.Name.ToLower().Contains(term)) ||
-                            (s.Module != null && s.Module.ModuleCode.ToLower().Contains(term)) ||
-                            (s.Module != null && s.Module.TeacherName != null && s.Module.TeacherName.ToLower().Contains(term)) ||
-                            (s.Semester != null && s.Semester.Name.ToLower().Contains(term)));
+                        var pattern = $"%{term}%";
+                        query = query.Where(s =>
+                            (s.Module != null && EF.Functions.ILike(s.Module.Name, pattern)) ||
+                            (s.Module != null && EF.Functions.ILike(s.Module.ModuleCode, pattern)) ||
+                            (s.Module != null && s.Module.TeacherName != null && EF.Functions.ILike(s.Module.TeacherName, pattern)) ||
+                            (s.Semester != null && EF.Functions.ILike(s.Semester.Name, pattern)));
+                    }
+                    else
+                    {
+                        query = query.Where(s =>
+                            (s.Module != null && s.Module.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                            (s.Module != null && s.Module.ModuleCode.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                            (s.Module != null && s.Module.TeacherName != null && s.Module.TeacherName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                            (s.Semester != null && s.Semester.Name.Contains(term, StringComparison.OrdinalIgnoreCase)));
                     }
                 }
 
