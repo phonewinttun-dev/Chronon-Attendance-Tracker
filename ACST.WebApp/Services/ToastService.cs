@@ -2,7 +2,7 @@ using Microsoft.JSInterop;
 
 namespace ACST.WebApp.Services;
 
-public class ToastService : IToastService
+public sealed class ToastService : IToastService
 {
     private readonly IJSRuntime _js;
 

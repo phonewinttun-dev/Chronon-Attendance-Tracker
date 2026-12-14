@@ -7,7 +7,7 @@ using ACST.WebApp.Models;
 
 namespace ACST.WebApp.Services
 {
-    public class AuthStateService
+    public sealed class AuthStateService
     {
         private readonly IJSRuntime _js;
         private const string SessionKey = "chronon_auth_session";

@@ -11,33 +11,42 @@ using ACST.WebApp.Models;
 
 namespace ACST.WebApp.Services
 {
-    public class CustomAuthorizationHandler : DelegatingHandler
+    public sealed class CustomAuthorizationHandler : DelegatingHandler
     {
         private readonly IJSRuntime _js;
+        private readonly AuthStateService _authState;
 
-        public CustomAuthorizationHandler(IJSRuntime js)
+        public CustomAuthorizationHandler(IJSRuntime js, AuthStateService authState)
         {
             _js = js;
+            _authState = authState;
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             try
             {
-                string? json = null;
-                try { json = await _js.InvokeAsync<string?>("localStorage.getItem", "chronon_auth_session"); } catch { }
-                if (string.IsNullOrEmpty(json))
+                var token = _authState.CurrentUser?.AccessToken;
+
+                if (string.IsNullOrEmpty(token))
                 {
-                    try { json = await _js.InvokeAsync<string?>("sessionStorage.getItem", "chronon_auth_session"); } catch { }
+                    string? json = null;
+                    try { json = await _js.InvokeAsync<string?>("localStorage.getItem", "chronon_auth_session"); } catch { }
+                    if (string.IsNullOrEmpty(json))
+                    {
+                        try { json = await _js.InvokeAsync<string?>("sessionStorage.getItem", "chronon_auth_session"); } catch { }
+                    }
+
+                    if (!string.IsNullOrEmpty(json))
+                    {
+                        var session = JsonSerializer.Deserialize<LoginResponseDto>(json);
+                        token = session?.AccessToken;
+                    }
                 }
 
-                if (!string.IsNullOrEmpty(json))
+                if (!string.IsNullOrEmpty(token))
                 {
-                    var session = JsonSerializer.Deserialize<LoginResponseDto>(json);
-                    if (session != null && !string.IsNullOrEmpty(session.AccessToken))
-                    {
-                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-                    }
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 }
             }
             catch (Exception ex)
