@@ -64,8 +64,8 @@ public class SearchServiceTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Single(result.Data);
-        Assert.Equal("SE202", result.Data[0].ModuleCode);
+        Assert.Single(result.Data!.Data);
+        Assert.Equal("SE202", result.Data!.Data[0].ModuleCode);
     }
 
     [Fact]
@@ -90,8 +90,8 @@ public class SearchServiceTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Single(result.Data);
-        Assert.Equal("Calculus I", result.Data[0].Name);
+        Assert.Single(result.Data!.Data);
+        Assert.Equal("Calculus I", result.Data!.Data[0].Name);
     }
 
     [Fact]
@@ -115,8 +115,8 @@ public class SearchServiceTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Single(result.Data);
-        Assert.Equal("Spring 2026", result.Data[0].Name);
+        Assert.Single(result.Data!.Data);
+        Assert.Equal("Spring 2026", result.Data!.Data[0].Name);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class SearchServiceTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Empty(result.Data);
+        Assert.Empty(result.Data!.Data);
     }
 
     [Fact]
@@ -170,8 +170,8 @@ public class SearchServiceTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Single(result.Data);
-        Assert.Equal("Physics 101", result.Data[0].ModuleName);
+        Assert.Single(result.Data!.Data);
+        Assert.Equal("Physics 101", result.Data!.Data[0].ModuleName);
     }
 
     [Fact]
@@ -201,9 +201,9 @@ public class SearchServiceTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Single(result.Data);
-        Assert.Equal(mod1.Id, result.Data[0].ModuleId);
-        Assert.Equal(sem1.Id, result.Data[0].SemesterId);
+        Assert.Single(result.Data!.Data);
+        Assert.Equal(mod1.Id, result.Data!.Data[0].ModuleId);
+        Assert.Equal(sem1.Id, result.Data!.Data[0].SemesterId);
     }
 
     [Fact]
@@ -234,8 +234,8 @@ public class SearchServiceTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Single(result.Data);
-        Assert.Equal("Active Module", result.Data[0].ModuleName);
-        Assert.Equal(Guid.Empty, result.Data[0].MagicLinkToken);
+        Assert.Single(result.Data!.Data);
+        Assert.Equal("Active Module", result.Data!.Data[0].ModuleName);
+        Assert.Equal(Guid.Empty, result.Data!.Data[0].MagicLinkToken);
     }
 }

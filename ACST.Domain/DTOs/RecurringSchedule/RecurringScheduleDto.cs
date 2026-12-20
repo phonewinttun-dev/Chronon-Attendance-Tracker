@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ACST.Domain.DTOs.RecurringSchedule;
 
-public class RecurringScheduleDto
+public sealed record RecurringScheduleDto
 {
     public long Id { get; set; }
     public long ModuleId { get; set; }
@@ -20,7 +20,7 @@ public class RecurringScheduleDto
     public DateTime UpdatedAt { get; set; }
 }
 
-public class CreateRecurringScheduleRequest : IValidatableObject
+public sealed record CreateRecurringScheduleRequest : IValidatableObject
 {
     [Required]
     [Range(0, 6, ErrorMessage = "DayOfWeek must be between 0 (Sunday) and 6 (Saturday).")]
@@ -52,7 +52,7 @@ public class CreateRecurringScheduleRequest : IValidatableObject
     }
 }
 
-public class UpdateRecurringScheduleRequest : IValidatableObject
+public sealed record UpdateRecurringScheduleRequest : IValidatableObject
 {
     public long? Id { get; set; }
 

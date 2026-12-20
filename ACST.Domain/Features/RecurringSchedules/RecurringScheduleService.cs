@@ -53,7 +53,7 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
     }
 
     #region Get schedules by module
-    public async Task<Result<IEnumerable<RecurringScheduleDto>>> GetSchedulesByModuleAsync(long moduleId)
+    public async Task<Result<IEnumerable<RecurringScheduleDto>>> GetSchedulesByModuleAsync(long moduleId, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -104,7 +104,7 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
     #endregion
 
     #region Create schedule
-    public async Task<Result<RecurringScheduleDto>> CreateScheduleAsync(long moduleId, long semesterId, CreateRecurringScheduleRequest request)
+    public async Task<Result<RecurringScheduleDto>> CreateScheduleAsync(long moduleId, long semesterId, CreateRecurringScheduleRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -197,7 +197,7 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
     #endregion
 
     #region Update schedule
-    public async Task<Result<RecurringScheduleDto>> UpdateScheduleAsync(long id, UpdateRecurringScheduleRequest request)
+    public async Task<Result<RecurringScheduleDto>> UpdateScheduleAsync(long id, UpdateRecurringScheduleRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -265,7 +265,7 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
     #endregion
 
     #region Delete Schedule
-    public async Task<Result> DeleteScheduleAsync(long id)
+    public async Task<Result> DeleteScheduleAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {

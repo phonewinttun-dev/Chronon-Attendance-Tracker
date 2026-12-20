@@ -173,10 +173,10 @@ public class SemesterServiceTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Equal(2, result.Data.Count);
+        Assert.Equal(2, result.Data!.Data.Count);
         // Descending order by StartDate
-        Assert.Equal("Semester 2025", result.Data[0].Name);
-        Assert.Equal("Semester 2024", result.Data[1].Name);
+        Assert.Equal("Semester 2025", result.Data!.Data[0].Name);
+        Assert.Equal("Semester 2024", result.Data!.Data[1].Name);
     }
 
     [Fact]

@@ -1,49 +1,36 @@
+using System.Security.Claims;
 using ACST.Database.ApplicationDbContextModels.Models;
-using ACST.Domain.DTOs.Module;
 using ACST.Domain.DTOs.Semester;
 using ACST.Domain.Features.GoogleCalendar;
 using ACST.Shared;
-using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 using Microsoft.AspNetCore.Http;
-using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace ACST.Domain.Features.Semesters;
 
-public sealed class SemesterService : ISemesterService
+public sealed class SemesterService(
+    AppDbContext context,
+    IGoogleCalendarService googleCalendarService,
+    IHttpContextAccessor? httpContextAccessor = null,
+    ILogger<SemesterService>? logger = null) : ISemesterService
 {
-    private readonly AppDbContext _context;
-    private readonly IGoogleCalendarService _googleCalendarService;
-    private readonly IHttpContextAccessor? _httpContextAccessor;
-
-    public SemesterService(
-        AppDbContext context, 
-        IGoogleCalendarService googleCalendarService,
-        IHttpContextAccessor? httpContextAccessor = null)
-    {
-        _context = context;
-        _googleCalendarService = googleCalendarService;
-        _httpContextAccessor = httpContextAccessor;
-    }
+    private readonly IGoogleCalendarService _googleCalendarService = googleCalendarService;
 
     private int? CurrentUserId
     {
         get
         {
-            var claim = _httpContextAccessor?.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var claim = httpContextAccessor?.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             return int.TryParse(claim, out var userId) ? userId : null;
         }
     }
 
-    private bool IsAdmin => _httpContextAccessor?.HttpContext?.User?.IsInRole("Admin") ?? false;
+    private bool IsAdmin => httpContextAccessor?.HttpContext?.User?.IsInRole("Admin") ?? false;
 
     private bool CanAccess(TblSemester semester)
     {
-        if (_httpContextAccessor?.HttpContext == null || IsAdmin) return true;
+        if (httpContextAccessor?.HttpContext is null || IsAdmin) return true;
         return CurrentUserId.HasValue && semester.UserId == CurrentUserId.Value;
     }
 
@@ -51,8 +38,8 @@ public sealed class SemesterService : ISemesterService
     {
         get
         {
-            var query = _context.TblSemesters.AsNoTracking().Where(s => !s.IsDeleted);
-            if (_httpContextAccessor?.HttpContext == null || IsAdmin)
+            var query = context.TblSemesters.AsNoTracking().Where(s => !s.IsDeleted);
+            if (httpContextAccessor?.HttpContext is null || IsAdmin)
             {
                 return query;
             }
@@ -65,61 +52,60 @@ public sealed class SemesterService : ISemesterService
     }
 
     #region Get All Semesters
-    public async Task<PagedResult<SemesterDto>> GetAllSemestersAsync(PaginationRequest request)
+    public async Task<Result<PagedResult<SemesterDto>>> GetAllSemestersAsync(
+        PaginationRequest request,
+        CancellationToken cancellationToken = default)
     {
         if (request is null)
         {
-            return PagedResult<SemesterDto>.Failure("Pagination request cannot be null.");
+            return Result<PagedResult<SemesterDto>>.Validation("Pagination request cannot be null.");
         }
 
         try
         {
-            var query = ActiveSemesterQuery;
-            
-            query = query.OrderByDescending(s => s.StartDate);
+            var query = ActiveSemesterQuery.OrderByDescending(s => s.StartDate);
+            var pageNumber = request.PageNumber.NormalizePageNumber();
+            var pageSize = request.PageSize.NormalizePageSize();
 
-            int totalCount = await query.CountAsync();
-            List<SemesterDto> items;
-            Pagination pagination;
+            int totalCount = await query.CountAsync(cancellationToken);
 
-                items = await query
-                    .Skip((request.PageNumber - 1) * request.PageSize)
-                    .Take(request.PageSize)
-                    .Select(s => new SemesterDto
-                    {
-                        Id = s.Id,
-                        Name = s.Name,
-                        StartDate = s.StartDate,
-                        EndDate = s.EndDate,
-                        LectureEndDate = s.LectureEndDate,
-                        CreatedAt = s.CreatedAt,
-                        UpdatedAt = s.UpdatedAt
-                    })
-                    .ToListAsync();
+            var items = await query
+                .Paginate(pageNumber, pageSize)
+                .Select(s => new SemesterDto
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    StartDate = s.StartDate,
+                    EndDate = s.EndDate,
+                    LectureEndDate = s.LectureEndDate,
+                    CreatedAt = s.CreatedAt,
+                    UpdatedAt = s.UpdatedAt
+                })
+                .ToListAsync(cancellationToken);
 
-                pagination = new Pagination(request.PageNumber, request.PageSize, totalCount);
-
-            return PagedResult<SemesterDto>.Success(items, pagination);
+            var pagination = new Pagination(pageNumber, pageSize, totalCount);
+            return Result<PagedResult<SemesterDto>>.Success(PagedResult<SemesterDto>.Success(items, pagination));
         }
         catch (Exception ex)
         {
-            return PagedResult<SemesterDto>.Failure($"Failed to retrieve semesters: {ex.Message}");
+            logger?.LogError(ex, "GetAllSemestersAsync => Failed to retrieve semesters");
+            return Result<PagedResult<SemesterDto>>.SystemError("Failed to retrieve semesters.");
         }
     }
     #endregion
 
     #region Get Semester By Id
-    public async Task<Result<SemesterDto>> GetSemesterByIdAsync(long id)
+    public async Task<Result<SemesterDto>> GetSemesterByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
-            var semester = await ActiveSemesterQuery.FirstOrDefaultAsync(s => s.Id == id);
+            var semester = await ActiveSemesterQuery.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
 
             if (semester is null)
             {
-                return Result<SemesterDto>.Failure("Semester not found.");
+                return Result<SemesterDto>.NotFound("Semester not found.");
             }
-                
+
             return Result<SemesterDto>.Success(new SemesterDto
             {
                 Id = semester.Id,
@@ -133,29 +119,28 @@ public sealed class SemesterService : ISemesterService
         }
         catch (Exception ex)
         {
-            return Result<SemesterDto>.Failure($"Error retrieving semester: {ex.Message}");
+            logger?.LogError(ex, "GetSemesterByIdAsync => Failed to retrieve semester {SemesterId}", id);
+            return Result<SemesterDto>.SystemError("Error retrieving semester.");
         }
     }
     #endregion
 
-    #region Create Semester 
-    public async Task<Result<SemesterDto>> CreateSemesterAsync(CreateSemesterRequest request)
+    #region Create Semester
+    public async Task<Result<SemesterDto>> CreateSemesterAsync(CreateSemesterRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
             if (request.StartDate > request.EndDate)
             {
-                return Result<SemesterDto>.Failure("Start date cannot be after end date.");
+                return Result<SemesterDto>.Validation("Start date cannot be after end date.");
             }
 
-            if (request.LectureEndDate.HasValue)
+            if (request.LectureEndDate.HasValue &&
+                (request.LectureEndDate.Value < request.StartDate || request.LectureEndDate.Value > request.EndDate))
             {
-                if (request.LectureEndDate.Value < request.StartDate || request.LectureEndDate.Value > request.EndDate)
-                {
-                    return Result<SemesterDto>.Failure("Lecture end date must fall between semester start date and end date.");
-                }
+                return Result<SemesterDto>.Validation("Lecture end date must fall between semester start date and end date.");
             }
-                
+
             var semester = new TblSemester
             {
                 Name = request.Name,
@@ -166,8 +151,8 @@ public sealed class SemesterService : ISemesterService
                 IsDeleted = false
             };
 
-            _context.TblSemesters.Add(semester);
-            await _context.SaveChangesAsync();
+            context.TblSemesters.Add(semester);
+            await context.SaveChangesAsync(cancellationToken);
 
             return Result<SemesterDto>.Success(new SemesterDto
             {
@@ -178,39 +163,37 @@ public sealed class SemesterService : ISemesterService
                 LectureEndDate = semester.LectureEndDate,
                 CreatedAt = semester.CreatedAt,
                 UpdatedAt = semester.UpdatedAt
-            },
-            "Semester created successfully.");
+            }, "Semester created successfully.");
         }
         catch (Exception ex)
         {
-            return Result<SemesterDto>.Failure($"Failed to create semester: {ex.Message}");
+            logger?.LogError(ex, "CreateSemesterAsync => Failed to create semester");
+            return Result<SemesterDto>.SystemError("Failed to create semester.");
         }
     }
     #endregion
 
     #region Update Semester
-    public async Task<Result<SemesterDto>> UpdateSemesterAsync(long id, UpdateSemesterRequest request)
+    public async Task<Result<SemesterDto>> UpdateSemesterAsync(long id, UpdateSemesterRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
             if (request.StartDate > request.EndDate)
             {
-                return Result<SemesterDto>.Failure("Start date cannot be after end date.");
+                return Result<SemesterDto>.Validation("Start date cannot be after end date.");
             }
 
-            if (request.LectureEndDate.HasValue)
+            if (request.LectureEndDate.HasValue &&
+                (request.LectureEndDate.Value < request.StartDate || request.LectureEndDate.Value > request.EndDate))
             {
-                if (request.LectureEndDate.Value < request.StartDate || request.LectureEndDate.Value > request.EndDate)
-                {
-                    return Result<SemesterDto>.Failure("Lecture end date must fall between semester start date and end date.");
-                }
+                return Result<SemesterDto>.Validation("Lecture end date must fall between semester start date and end date.");
             }
 
-            var semester = await _context.TblSemesters.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+            var semester = await context.TblSemesters.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, cancellationToken);
 
             if (semester is null || !CanAccess(semester))
             {
-                return Result<SemesterDto>.Failure("Semester not found.");
+                return Result<SemesterDto>.NotFound("Semester not found.");
             }
 
             if (!string.IsNullOrEmpty(request.Name))
@@ -218,42 +201,38 @@ public sealed class SemesterService : ISemesterService
                 semester.Name = request.Name;
             }
 
-            if (request.StartDate != default(DateOnly))
+            if (request.StartDate != default)
             {
                 semester.StartDate = request.StartDate;
             }
 
-            if (request.EndDate != default(DateOnly))
+            if (request.EndDate != default)
             {
                 semester.EndDate = request.EndDate;
             }
 
             semester.LectureEndDate = request.LectureEndDate;
 
-            // lecture cutoff date
             var lectureEnd = semester.LectureEndDate ?? semester.EndDate;
 
-            // Automatically soft-delete any sessions falling outside the valid lecture window
-            var outOfRangeQuery = _context.TblSessions
+            var outOfRangeQuery = context.TblSessions
                 .Where(s => s.SemesterId == semester.Id && !s.IsDeleted &&
                            (s.SessionDate < semester.StartDate || s.SessionDate > lectureEnd));
 
-            if (_context.Database.IsRelational())
+            if (context.Database.IsRelational())
             {
-                await outOfRangeQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true));
+                await outOfRangeQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true), cancellationToken);
             }
             else
             {
-                var outOfRangeSessions = await outOfRangeQuery.ToListAsync();
+                var outOfRangeSessions = await outOfRangeQuery.ToListAsync(cancellationToken);
                 foreach (var s in outOfRangeSessions)
                 {
                     s.IsDeleted = true;
                 }
             }
 
-            await _context.SaveChangesAsync();
-
-            // Recalculate dashboard summary
+            await context.SaveChangesAsync(cancellationToken);
 
             return Result<SemesterDto>.Success(new SemesterDto
             {
@@ -268,74 +247,67 @@ public sealed class SemesterService : ISemesterService
         }
         catch (Exception ex)
         {
-            return Result<SemesterDto>.Failure($"Failed to update semester: {ex.Message}");
+            logger?.LogError(ex, "UpdateSemesterAsync => Failed to update semester {SemesterId}", id);
+            return Result<SemesterDto>.SystemError("Failed to update semester.");
         }
     }
     #endregion
 
     #region Delete Semester
-    public async Task<Result> DeleteSemesterAsync(long id)
+    public async Task<Result> DeleteSemesterAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
-            var semester = await _context.TblSemesters.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+            var semester = await context.TblSemesters.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, cancellationToken);
 
-            if (semester == null || !CanAccess(semester))
+            if (semester is null || !CanAccess(semester))
             {
-                return Result.Failure("Semester not found.");
+                return Result.NotFound("Semester not found.");
             }
 
             semester.IsDeleted = true;
 
-            // Cascade soft-delete modules belonging to this semester
-            var modulesQuery = _context.TblModules
-                .Where(m => m.SemesterId == id && !m.IsDeleted);
-
-            if (_context.Database.IsRelational())
+            var modulesQuery = context.TblModules.Where(m => m.SemesterId == id && !m.IsDeleted);
+            if (context.Database.IsRelational())
             {
-                await modulesQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true));
+                await modulesQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true), cancellationToken);
             }
             else
             {
-                var modules = await modulesQuery.ToListAsync();
+                var modules = await modulesQuery.ToListAsync(cancellationToken);
                 foreach (var module in modules) module.IsDeleted = true;
             }
 
-            // Cascade soft-delete recurring schedules belonging to this semester
-            var schedulesQuery = _context.TblRecurringSchedules
-                .Where(s => s.SemesterId == id && !s.IsDeleted);
-
-            if (_context.Database.IsRelational())
+            var schedulesQuery = context.TblRecurringSchedules.Where(s => s.SemesterId == id && !s.IsDeleted);
+            if (context.Database.IsRelational())
             {
-                await schedulesQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true));
+                await schedulesQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true), cancellationToken);
             }
             else
             {
-                var schedules = await schedulesQuery.ToListAsync();
+                var schedules = await schedulesQuery.ToListAsync(cancellationToken);
                 foreach (var schedule in schedules) schedule.IsDeleted = true;
             }
 
-            // Cascade soft-delete sessions belonging to this semester
-            var sessionsQuery = _context.TblSessions
-                .Where(s => s.SemesterId == id && !s.IsDeleted);
-
-            if (_context.Database.IsRelational())
+            var sessionsQuery = context.TblSessions.Where(s => s.SemesterId == id && !s.IsDeleted);
+            if (context.Database.IsRelational())
             {
-                await sessionsQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true));
+                await sessionsQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDeleted, true), cancellationToken);
             }
             else
             {
-                var sessions = await sessionsQuery.ToListAsync();
+                var sessions = await sessionsQuery.ToListAsync(cancellationToken);
                 foreach (var session in sessions) session.IsDeleted = true;
             }
 
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync(cancellationToken);
 
             return Result.Success("Semester and all its associated modules, schedules, and sessions deleted successfully.");
         }
         catch (Exception ex)
         {
-            return Result.Failure($"Failed to delete semester: {ex.Message}");
+            logger?.LogError(ex, "DeleteSemesterAsync => Failed to delete semester {SemesterId}", id);
+            return Result.SystemError("Failed to delete semester.");
         }
     }
     #endregion

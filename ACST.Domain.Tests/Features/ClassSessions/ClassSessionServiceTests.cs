@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using ACST.Database.ApplicationDbContextModels.Models;
@@ -345,7 +345,7 @@ public class ClassSessionServiceTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        var sessions = result.Data;
+        var sessions = result.Data!.Data;
         Assert.NotNull(sessions);
         
         // Should only return session1 (active module & active semester)
@@ -363,8 +363,8 @@ public class ClassSessionServiceTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        Assert.Empty(result.Data);
-        Assert.Equal(0, result.Pagination.TotalCount);
+        Assert.Empty(result.Data!.Data);
+        Assert.Equal(0, result.Data!.Pagination.TotalCount);
     }
 
     [Fact]

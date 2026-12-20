@@ -57,7 +57,7 @@ public sealed class AnalyticsService : IAnalyticsService
     }
 
     #region Get Overall Analytics for attendance 
-    public async Task<Result<OverallAnalyticsDto>> GetOverallAnalyticsAsync(long semesterId)
+    public async Task<Result<OverallAnalyticsDto>> GetOverallAnalyticsAsync(long semesterId, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -106,7 +106,7 @@ public sealed class AnalyticsService : IAnalyticsService
     #endregion
 
     #region Get Module Analytics
-    public async Task<Result<ModuleAnalyticsDto>> GetModuleAnalyticsAsync(long moduleId, long semesterId)
+    public async Task<Result<ModuleAnalyticsDto>> GetModuleAnalyticsAsync(long moduleId, long semesterId, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -175,7 +175,7 @@ public sealed class AnalyticsService : IAnalyticsService
     #endregion
 
     #region Get Dashboard Summary
-    public async Task<Result<DashboardSummaryDto>> GetDashboardSummaryAsync(long semesterId)
+    public async Task<Result<DashboardSummaryDto>> GetDashboardSummaryAsync(long semesterId, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -301,7 +301,7 @@ public sealed class AnalyticsService : IAnalyticsService
         return (total, present, absent, cancelled, holiday, notMarked, valid, rate);
     }
 
-    public async Task<Result<DashboardDailyWeeklyDto>> GetDashboardDailyWeeklyAsync(long semesterId, int? month = null)
+    public async Task<Result<DashboardDailyWeeklyDto>> GetDashboardDailyWeeklyAsync(long semesterId, int? month = null, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -453,7 +453,7 @@ public sealed class AnalyticsService : IAnalyticsService
         }
     }
 
-    public async Task<Result<List<ModuleAnalyticsDto>>> GetDashboardModulesAsync(long semesterId, int? month = null)
+    public async Task<Result<List<ModuleAnalyticsDto>>> GetDashboardModulesAsync(long semesterId, int? month = null, CancellationToken cancellationToken = default)
     {
         try
         {

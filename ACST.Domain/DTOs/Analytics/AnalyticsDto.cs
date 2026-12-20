@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ACST.Domain.DTOs.Analytics;
 
-public class OverallAnalyticsDto
+public sealed record OverallAnalyticsDto
 {
     public double OverallRate { get; set; }
     public int TotalPresent { get; set; }
@@ -14,7 +14,7 @@ public class OverallAnalyticsDto
     public int ExcludedCancelledCount { get; set; }
 }
 
-public class ModuleAnalyticsDto
+public sealed record ModuleAnalyticsDto
 {
     public long ModuleId { get; set; }
     public string ModuleCode { get; set; } = string.Empty;
@@ -30,7 +30,7 @@ public class ModuleAnalyticsDto
     public int Holiday { get; set; }
 }
 
-public class DashboardSummaryDto
+public sealed record DashboardSummaryDto
 {
     public int UpcomingSessionsCount { get; set; }
     public int TodaySessionsCount { get; set; }
@@ -61,7 +61,7 @@ public class DashboardSummaryDto
     public List<ModuleAnalyticsDto> ModuleAttendance { get; set; } = new();
 }
 
-public class DailyAttendanceDto
+public sealed record DailyAttendanceDto
 {
     public string DayOfWeek { get; set; } = string.Empty;
     public int TotalSessions { get; set; }
@@ -75,7 +75,7 @@ public class DailyAttendanceDto
     public double AttendanceRate { get; set; }
 }
 
-public class WeeklyAttendanceDto
+public sealed record WeeklyAttendanceDto
 {
     public int WeekNumber { get; set; }
     public DateOnly WeekStartDate { get; set; }
@@ -91,7 +91,7 @@ public class WeeklyAttendanceDto
     public double AttendanceRate { get; set; }
 }
 
-public class MonthlyAttendanceDto
+public sealed record MonthlyAttendanceDto
 {
     public string MonthName { get; set; } = string.Empty;
     public int Year { get; set; }
@@ -107,7 +107,7 @@ public class MonthlyAttendanceDto
     public double AttendanceRate { get; set; }
 }
 
-public class DashboardDailyWeeklyDto
+public sealed record DashboardDailyWeeklyDto
 {
     public List<DailyAttendanceDto> DailyAttendance { get; set; } = new();
     public List<WeeklyAttendanceDto> WeeklyAttendance { get; set; } = new();

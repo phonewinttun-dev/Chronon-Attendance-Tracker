@@ -5,11 +5,11 @@ using ACST.Domain.DTOs.RecurringSchedule;
 
 namespace ACST.Domain.DTOs.Module;
 
-public class ModuleDto
+public sealed record ModuleDto
 {
     public long Id { get; set; }
-    public string Name { get; set; } = null!;
-    public string ModuleCode { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
+    public string ModuleCode { get; set; } = string.Empty;
     public string? TeacherName { get; set; }
     public long? SemesterId { get; set; }
     public string? SemesterName { get; set; }
@@ -23,15 +23,15 @@ public class ModuleDto
     public DateTime UpdatedAt { get; set; }
 }
 
-public class CreateModuleRequest
+public sealed record CreateModuleRequest
 {
     [Required]
     [MaxLength(255)]
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(50)]
-    public string ModuleCode { get; set; } = null!;
+    public string ModuleCode { get; set; } = string.Empty;
 
     [MaxLength(255)]
     public string? TeacherName { get; set; }
@@ -45,15 +45,15 @@ public class CreateModuleRequest
     public bool SyncWithGoogleCalendar { get; set; } = false;
 }
 
-public class UpdateModuleRequest
+public sealed record UpdateModuleRequest
 {
     [Required]
     [MaxLength(255)]
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(50)]
-    public string ModuleCode { get; set; } = null!;
+    public string ModuleCode { get; set; } = string.Empty;
 
     [MaxLength(255)]
     public string? TeacherName { get; set; }

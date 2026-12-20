@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ACST.Domain.DTOs.ClassSession;
 
-public class ClassSessionDto
+public sealed record ClassSessionDto
 {
     public long Id { get; set; }
     public long RecurringScheduleId { get; set; }
@@ -31,13 +31,13 @@ public class GetClassSessionsRequest : PaginationRequest
     public int? DayOfWeek { get; set; }
 }
 
-public class UpdateSessionStatusRequest
+public sealed record UpdateSessionStatusRequest
 {
     [Required]
     public string Status { get; set; } = string.Empty;
 }
 
-public class GenerateSessionsRequest
+public sealed record GenerateSessionsRequest
 {
     [Required]
     public long SemesterId { get; set; }
@@ -47,7 +47,7 @@ public class GenerateSessionsRequest
     public bool SyncWithGoogleCalendar { get; set; } = true;
 }
 
-public class UpdateClassSessionRequest
+public sealed record UpdateClassSessionRequest
 {
     [Required]
     public long ModuleId { get; set; }
@@ -65,7 +65,7 @@ public class UpdateClassSessionRequest
     public string Status { get; set; } = string.Empty;
 }
 
-public class BulkUpdateSessionStatusRequest
+public sealed record BulkUpdateSessionStatusRequest
 {
     [Required]
     public List<long> SessionIds { get; set; } = new();

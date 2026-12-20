@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using ACST.Database.ApplicationDbContextModels.Models;
@@ -679,8 +679,8 @@ public class ModuleServiceTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        Assert.Empty(result.Data);
-        Assert.Equal(0, result.Pagination.TotalCount);
+        Assert.Empty(result.Data!.Data);
+        Assert.Equal(0, result.Data!.Pagination.TotalCount);
     }
 
     #endregion
@@ -692,17 +692,17 @@ public class ModuleServiceTests
         public List<string> DeletedEventIds { get; } = new();
         public bool ShouldThrowOnDelete { get; set; }
 
-        public Task<Result<string>> CreateEventAsync(string title, DateTime startUtc, DateTime endUtc, string description, Guid sessionToken)
+        public Task<Result<string>> CreateEventAsync(string title, DateTime startUtc, DateTime endUtc, string description, Guid sessionToken, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result<string>.Success($"mock_event_{Guid.NewGuid():N}", "Mock event created."));
         }
 
-        public Task<Result> UpdateEventStatusAsync(string googleEventId, string status)
+        public Task<Result> UpdateEventStatusAsync(string googleEventId, string status, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result.Success("Mock event updated."));
         }
 
-        public Task<Result> DeleteEventAsync(string googleEventId)
+        public Task<Result> DeleteEventAsync(string googleEventId, CancellationToken cancellationToken = default)
         {
             if (ShouldThrowOnDelete)
             {
@@ -712,11 +712,11 @@ public class ModuleServiceTests
             return Task.FromResult(Result.Success("Mock event deleted."));
         }
 
-        public Task<Result<bool>> IsConnectedAsync() => Task.FromResult(Result<bool>.Success(true, "Connected."));
-        public Task<Result<string>> GetAuthorizationUrlAsync(string redirectUri, string? state) => Task.FromResult(Result<string>.Success("https://mockauth", "Auth URL"));
-        public Task<Result> ExchangeCodeAndStoreTokenAsync(string code, string redirectUri) => Task.FromResult(Result.Success("Stored."));
-        public Task<Result> DisconnectAsync() => Task.FromResult(Result.Success("Disconnected."));
-        public Task<Result<List<HolidayDto>>> FetchHolidaysAsync(string holidayCalendarId, DateTime startUtc, DateTime endUtc) =>
+        public Task<Result<bool>> IsConnectedAsync(CancellationToken cancellationToken = default) => Task.FromResult(Result<bool>.Success(true, "Connected."));
+        public Task<Result<string>> GetAuthorizationUrlAsync(string redirectUri, string? state, CancellationToken cancellationToken = default) => Task.FromResult(Result<string>.Success("https://mockauth", "Auth URL"));
+        public Task<Result> ExchangeCodeAndStoreTokenAsync(string code, string redirectUri, CancellationToken cancellationToken = default) => Task.FromResult(Result.Success("Stored."));
+        public Task<Result> DisconnectAsync(CancellationToken cancellationToken = default) => Task.FromResult(Result.Success("Disconnected."));
+        public Task<Result<List<HolidayDto>>> FetchHolidaysAsync(string holidayCalendarId, DateTime startUtc, DateTime endUtc, CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<List<HolidayDto>>.Success(new List<HolidayDto>(), "Fetched."));
     }
 
@@ -724,17 +724,17 @@ public class ModuleServiceTests
     {
         public bool ShouldThrow { get; set; }
 
-        public Task<PagedResult<ClassSessionDto>> GetSessionsAsync(GetClassSessionsRequest request)
+        public Task<Result<PagedResult<ClassSessionDto>>> GetSessionsAsync(GetClassSessionsRequest request, CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(PagedResult<ClassSessionDto>.Failure("Fake service error."));
+            return Task.FromResult(Result<PagedResult<ClassSessionDto>>.Failure("Fake service error."));
         }
 
-        public Task<Result<ClassSessionDto>> GetSessionByIdAsync(long id)
+        public Task<Result<ClassSessionDto>> GetSessionByIdAsync(long id, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result<ClassSessionDto>.Failure("Fake service error."));
         }
 
-        public Task<Result> GenerateSessionsAsync(GenerateSessionsRequest request)
+        public Task<Result> GenerateSessionsAsync(GenerateSessionsRequest request, CancellationToken cancellationToken = default)
         {
             if (ShouldThrow)
             {
@@ -743,32 +743,32 @@ public class ModuleServiceTests
             return Task.FromResult(Result.Success("Fake sessions generated."));
         }
 
-        public Task<Result> UpdateSessionStatusAsync(long id, UpdateSessionStatusRequest request)
+        public Task<Result> UpdateSessionStatusAsync(long id, UpdateSessionStatusRequest request, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result.Success("Fake status updated."));
         }
 
-        public Task<Result> BulkUpdateSessionStatusAsync(BulkUpdateSessionStatusRequest request)
+        public Task<Result> BulkUpdateSessionStatusAsync(BulkUpdateSessionStatusRequest request, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result.Success("Fake bulk status updated."));
         }
 
-        public Task<Result<string>> MarkAttendanceWithMagicLinkAsync(Guid token)
+        public Task<Result<string>> MarkAttendanceWithMagicLinkAsync(Guid token, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result<string>.Failure("Fake service error."));
         }
 
-        public Task<Result> UpdateSessionAsync(long id, UpdateClassSessionRequest request)
+        public Task<Result> UpdateSessionAsync(long id, UpdateClassSessionRequest request, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result.Success("Fake session updated."));
         }
 
-        public Task<Result> DeleteSessionAsync(long id)
+        public Task<Result> DeleteSessionAsync(long id, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result.Success("Fake session deleted."));
         }
 
-        public Task SyncGoogleCalendarEventAsync(long sessionId)
+        public Task SyncGoogleCalendarEventAsync(long sessionId, CancellationToken cancellationToken = default)
         {
             return Task.CompletedTask;
         }

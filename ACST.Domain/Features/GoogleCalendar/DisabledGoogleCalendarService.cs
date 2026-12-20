@@ -18,7 +18,7 @@ public sealed class DisabledGoogleCalendarService : IGoogleCalendarService
 
     #region CreateEvent
 
-    public Task<Result<string>> CreateEventAsync(string title, DateTime startUtc, DateTime endUtc, string description, Guid sessionToken)
+    public Task<Result<string>> CreateEventAsync(string title, DateTime startUtc, DateTime endUtc, string description, Guid sessionToken, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("DisabledGoogleCalendarService: Google Calendar integration is disabled. Simulated event creation for: {Title}", title);
         
@@ -30,7 +30,7 @@ public sealed class DisabledGoogleCalendarService : IGoogleCalendarService
 
     #region UpdateEvent
 
-    public Task<Result> UpdateEventStatusAsync(string googleEventId, string status)
+    public Task<Result> UpdateEventStatusAsync(string googleEventId, string status, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("DisabledGoogleCalendarService: Google Calendar integration is disabled. Simulated event status update for: {EventId} to {Status}", googleEventId, status);
         return Task.FromResult(Result.Success("Mock event updated successfully."));
@@ -40,13 +40,13 @@ public sealed class DisabledGoogleCalendarService : IGoogleCalendarService
 
     #region DeleteEvent
 
-    public Task<Result> DeleteEventAsync(string googleEventId)
+    public Task<Result> DeleteEventAsync(string googleEventId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("DisabledGoogleCalendarService: Google Calendar integration is disabled. Simulated event deletion for: {EventId}", googleEventId);
         return Task.FromResult(Result.Success("Mock event deleted successfully."));
     }
 
-    public Task<Result<List<HolidayDto>>> FetchHolidaysAsync(string holidayCalendarId, DateTime startUtc, DateTime endUtc)
+    public Task<Result<List<HolidayDto>>> FetchHolidaysAsync(string holidayCalendarId, DateTime startUtc, DateTime endUtc, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("DisabledGoogleCalendarService: Google Calendar integration is disabled. Fetching holidays is disallowed.");
         return Task.FromResult(Result<List<HolidayDto>>.Failure("Google Calendar integration is disabled."));
@@ -56,22 +56,22 @@ public sealed class DisabledGoogleCalendarService : IGoogleCalendarService
 
     #region Connection Management
 
-    public Task<Result<bool>> IsConnectedAsync()
+    public Task<Result<bool>> IsConnectedAsync(CancellationToken cancellationToken = default)
     {
         return Task.FromResult(Result<bool>.Success(false, "Google Calendar integration is disabled."));
     }
 
-    public Task<Result<string>> GetAuthorizationUrlAsync(string redirectUri, string? state)
+    public Task<Result<string>> GetAuthorizationUrlAsync(string redirectUri, string? state, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(Result<string>.Failure("Google Calendar integration is disabled."));
     }
 
-    public Task<Result> ExchangeCodeAndStoreTokenAsync(string code, string redirectUri)
+    public Task<Result> ExchangeCodeAndStoreTokenAsync(string code, string redirectUri, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(Result.Failure("Google Calendar integration is disabled."));
     }
 
-    public Task<Result> DisconnectAsync()
+    public Task<Result> DisconnectAsync(CancellationToken cancellationToken = default)
     {
         return Task.FromResult(Result.Failure("Google Calendar integration is disabled."));
     }

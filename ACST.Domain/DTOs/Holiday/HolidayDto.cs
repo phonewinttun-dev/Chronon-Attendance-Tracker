@@ -3,14 +3,14 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ACST.Domain.DTOs.Holiday;
 
-public class HolidayDto
+public sealed record HolidayDto
 {
     public long Id { get; set; }
     public DateOnly HolidayDate { get; set; }
     public string Name { get; set; } = string.Empty;
 }
 
-public class CreateHolidayRequest
+public sealed record CreateHolidayRequest
 {
     [Required]
     public DateOnly HolidayDate { get; set; }
@@ -20,7 +20,7 @@ public class CreateHolidayRequest
     public string Name { get; set; } = string.Empty;
 }
 
-public class ImportGoogleHolidaysRequest
+public sealed record ImportGoogleHolidaysRequest
 {
     [Required]
     public string CalendarId { get; set; } = string.Empty;

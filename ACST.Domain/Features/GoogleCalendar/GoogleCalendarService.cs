@@ -85,7 +85,7 @@ public sealed class GoogleCalendarService : IGoogleCalendarService
 
     #region Connection Management
 
-    public async Task<Result<bool>> IsConnectedAsync()
+    public async Task<Result<bool>> IsConnectedAsync(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -143,7 +143,7 @@ public sealed class GoogleCalendarService : IGoogleCalendarService
         }
     }
 
-    public Task<Result<string>> GetAuthorizationUrlAsync(string redirectUri, string? state)
+    public Task<Result<string>> GetAuthorizationUrlAsync(string redirectUri, string? state, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -179,7 +179,7 @@ public sealed class GoogleCalendarService : IGoogleCalendarService
         }
     }
 
-    public async Task<Result> ExchangeCodeAndStoreTokenAsync(string code, string redirectUri)
+    public async Task<Result> ExchangeCodeAndStoreTokenAsync(string code, string redirectUri, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -212,7 +212,7 @@ public sealed class GoogleCalendarService : IGoogleCalendarService
         }
     }
 
-    public async Task<Result> DisconnectAsync()
+    public async Task<Result> DisconnectAsync(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -252,7 +252,7 @@ public sealed class GoogleCalendarService : IGoogleCalendarService
 
     #region CreateEvent
 
-    public async Task<Result<string>> CreateEventAsync(string title, DateTime startUtc, DateTime endUtc, string description, Guid sessionToken)
+    public async Task<Result<string>> CreateEventAsync(string title, DateTime startUtc, DateTime endUtc, string description, Guid sessionToken, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -284,14 +284,14 @@ public sealed class GoogleCalendarService : IGoogleCalendarService
         }
     }
 
-    public async Task<Result<List<HolidayDto>>> FetchHolidaysAsync(string holidayCalendarId, DateTime startUtc, DateTime endUtc)
+    public async Task<Result<List<HolidayDto>>> FetchHolidaysAsync(string holidayCalendarId, DateTime startUtc, DateTime endUtc, CancellationToken cancellationToken = default)
     {
         try
         {
             var service = await GetCalendarServiceAsync();
             var request = service.Events.List(holidayCalendarId);
-            request.TimeMin = startUtc;
-            request.TimeMax = endUtc;
+            request.TimeMinDateTimeOffset = new DateTimeOffset(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc));
+            request.TimeMaxDateTimeOffset = new DateTimeOffset(DateTime.SpecifyKind(endUtc, DateTimeKind.Utc));
             request.SingleEvents = true;
             request.MaxResults = 250;
 
@@ -341,7 +341,7 @@ public sealed class GoogleCalendarService : IGoogleCalendarService
 
     #region UpdateEvent
 
-    public async Task<Result> UpdateEventStatusAsync(string googleEventId, string status)
+    public async Task<Result> UpdateEventStatusAsync(string googleEventId, string status, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -374,7 +374,7 @@ public sealed class GoogleCalendarService : IGoogleCalendarService
 
     #region DeleteEvent
 
-    public async Task<Result> DeleteEventAsync(string googleEventId)
+    public async Task<Result> DeleteEventAsync(string googleEventId, CancellationToken cancellationToken = default)
     {
         try
         {

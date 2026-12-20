@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -119,7 +119,7 @@ public class HolidayServiceTests
         public List<HolidayDto> HolidaysToReturn { get; set; } = new();
         public bool ShouldFail { get; set; }
 
-        public Task<Result<List<HolidayDto>>> FetchHolidaysAsync(string holidayCalendarId, DateTime startUtc, DateTime endUtc)
+        public Task<Result<List<HolidayDto>>> FetchHolidaysAsync(string holidayCalendarId, DateTime startUtc, DateTime endUtc, CancellationToken cancellationToken = default)
         {
             if (ShouldFail)
             {
@@ -129,12 +129,12 @@ public class HolidayServiceTests
             return Task.FromResult(Result<List<HolidayDto>>.Success(HolidaysToReturn, "Fetched."));
         }
 
-        public Task<Result<string>> CreateEventAsync(string title, DateTime startUtc, DateTime endUtc, string description, Guid sessionToken) => throw new NotImplementedException();
-        public Task<Result> UpdateEventStatusAsync(string googleEventId, string status) => throw new NotImplementedException();
-        public Task<Result> DeleteEventAsync(string googleEventId) => throw new NotImplementedException();
-        public Task<Result<bool>> IsConnectedAsync() => throw new NotImplementedException();
-        public Task<Result<string>> GetAuthorizationUrlAsync(string redirectUri, string? state) => throw new NotImplementedException();
-        public Task<Result> ExchangeCodeAndStoreTokenAsync(string code, string redirectUri) => throw new NotImplementedException();
-        public Task<Result> DisconnectAsync() => throw new NotImplementedException();
+        public Task<Result<string>> CreateEventAsync(string title, DateTime startUtc, DateTime endUtc, string description, Guid sessionToken, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<Result> UpdateEventStatusAsync(string googleEventId, string status, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<Result> DeleteEventAsync(string googleEventId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<Result<bool>> IsConnectedAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<Result<string>> GetAuthorizationUrlAsync(string redirectUri, string? state, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<Result> ExchangeCodeAndStoreTokenAsync(string code, string redirectUri, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<Result> DisconnectAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
     }
 }

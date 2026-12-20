@@ -1,55 +1,49 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text.Json;
-using System.Threading.Tasks;
 using ACST.Database.ApplicationDbContextModels.Models;
 using ACST.Domain.DTOs.Holiday;
 using ACST.Domain.Features.GoogleCalendar;
 using ACST.Shared;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace ACST.Domain.Features.Holidays;
 
-public sealed class HolidayService : IHolidayService
+public sealed class HolidayService(
+    AppDbContext context,
+    IGoogleCalendarService calendarService,
+    ILogger<HolidayService>? logger = null) : IHolidayService
 {
-    private readonly AppDbContext _context;
-    private readonly IGoogleCalendarService _calendarService;
-
-    public HolidayService(AppDbContext context, IGoogleCalendarService calendarService)
-    {
-        _context = context;
-        _calendarService = calendarService;
-    }
-
-    public async Task<PagedResult<HolidayDto>> GetAllHolidaysAsync(int? pageNumber = null, int? pageSize = null)
+    public async Task<Result<PagedResult<HolidayDto>>> GetAllHolidaysAsync(
+        int? pageNumber = null,
+        int? pageSize = null,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var query = _context.TblHolidays
+            var query = context.TblHolidays
                 .AsNoTracking()
                 .Where(h => !h.IsDeleted)
                 .OrderByDescending(h => h.HolidayDate);
 
-            int totalCount = await query.CountAsync();
+            int totalCount = await query.CountAsync(cancellationToken);
             List<HolidayDto> items;
             Pagination pagination;
 
             if (pageNumber.HasValue && pageSize.HasValue)
             {
+                var normalizedPageNumber = pageNumber.Value.NormalizePageNumber();
+                var normalizedPageSize = pageSize.Value.NormalizePageSize();
+
                 items = await query
-                    .Skip((pageNumber.Value - 1) * pageSize.Value)
-                    .Take(pageSize.Value)
+                    .Paginate(normalizedPageNumber, normalizedPageSize)
                     .Select(h => new HolidayDto
                     {
                         Id = h.Id,
                         Name = h.Name,
                         HolidayDate = h.HolidayDate
                     })
-                    .ToListAsync();
+                    .ToListAsync(cancellationToken);
 
-                pagination = new Pagination(pageNumber.Value, pageSize.Value, totalCount);
+                pagination = new Pagination(normalizedPageNumber, normalizedPageSize, totalCount);
             }
             else
             {
@@ -60,26 +54,27 @@ public sealed class HolidayService : IHolidayService
                         Name = h.Name,
                         HolidayDate = h.HolidayDate
                     })
-                    .ToListAsync();
+                    .ToListAsync(cancellationToken);
 
                 pagination = new Pagination(1, totalCount > 0 ? totalCount : 1, totalCount);
             }
 
-            return PagedResult<HolidayDto>.Success(items, pagination);
+            return Result<PagedResult<HolidayDto>>.Success(PagedResult<HolidayDto>.Success(items, pagination));
         }
         catch (Exception ex)
         {
-            return PagedResult<HolidayDto>.Failure($"Failed to retrieve holidays: {ex.Message}");
+            logger?.LogError(ex, "GetAllHolidaysAsync => Failed to retrieve holidays");
+            return Result<PagedResult<HolidayDto>>.SystemError("Failed to retrieve holidays.");
         }
     }
 
-    public async Task<Result<HolidayDto>> CreateHolidayAsync(CreateHolidayRequest request)
+    public async Task<Result<HolidayDto>> CreateHolidayAsync(CreateHolidayRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
-            var existing = await _context.TblHolidays.FirstOrDefaultAsync(h => h.HolidayDate == request.HolidayDate && !h.IsDeleted);
-            if (existing != null)
-                return Result<HolidayDto>.Failure($"A holiday already exists for date {request.HolidayDate}.");
+            var existing = await context.TblHolidays.FirstOrDefaultAsync(h => h.HolidayDate == request.HolidayDate && !h.IsDeleted, cancellationToken);
+            if (existing is not null)
+                return Result<HolidayDto>.Conflict($"A holiday already exists for date {request.HolidayDate}.");
 
             var holiday = new TblHoliday
             {
@@ -89,8 +84,8 @@ public sealed class HolidayService : IHolidayService
                 CreatedAt = DateTime.UtcNow
             };
 
-            _context.TblHolidays.Add(holiday);
-            await _context.SaveChangesAsync();
+            context.TblHolidays.Add(holiday);
+            await context.SaveChangesAsync(cancellationToken);
 
             return Result<HolidayDto>.Success(new HolidayDto
             {
@@ -101,55 +96,59 @@ public sealed class HolidayService : IHolidayService
         }
         catch (Exception ex)
         {
-            return Result<HolidayDto>.Failure($"Failed to create holiday: {ex.Message}");
+            logger?.LogError(ex, "CreateHolidayAsync => Failed to create holiday for {HolidayDate}", request.HolidayDate);
+            return Result<HolidayDto>.SystemError("Failed to create holiday.");
         }
     }
 
-
-
-    public async Task<Result> DeleteHolidayAsync(long id)
+    public async Task<Result> DeleteHolidayAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
-            var holiday = await _context.TblHolidays.FirstOrDefaultAsync(h => h.Id == id && !h.IsDeleted);
-            if (holiday == null)
-                return Result.Failure("Holiday not found.");
+            var holiday = await context.TblHolidays.FirstOrDefaultAsync(h => h.Id == id && !h.IsDeleted, cancellationToken);
+            if (holiday is null)
+                return Result.NotFound("Holiday not found.");
 
             holiday.IsDeleted = true;
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync(cancellationToken);
 
             return Result.Success("Holiday deleted successfully.");
         }
         catch (Exception ex)
         {
-            return Result.Failure($"Failed to delete holiday: {ex.Message}");
+            logger?.LogError(ex, "DeleteHolidayAsync => Failed to delete holiday {HolidayId}", id);
+            return Result.SystemError("Failed to delete holiday.");
         }
     }
 
-    public async Task<Result<int>> ImportGoogleCalendarHolidaysAsync(string calendarId, DateOnly startDate, DateOnly endDate)
+    public async Task<Result<int>> ImportGoogleCalendarHolidaysAsync(
+        string calendarId,
+        DateOnly startDate,
+        DateOnly endDate,
+        CancellationToken cancellationToken = default)
     {
         try
         {
             var startUtc = startDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             var endUtc = endDate.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
 
-            var fetchResult = await _calendarService.FetchHolidaysAsync(calendarId, startUtc, endUtc);
+            var fetchResult = await calendarService.FetchHolidaysAsync(calendarId, startUtc, endUtc);
             if (!fetchResult.IsSuccess)
             {
                 return Result<int>.Failure($"Failed to fetch holidays from Google Calendar: {fetchResult.Message}");
             }
 
             var fetchedHolidays = fetchResult.Data;
-            if (fetchedHolidays == null || !fetchedHolidays.Any())
+            if (fetchedHolidays is null || fetchedHolidays.Count == 0)
             {
                 return Result<int>.Success(0, "No holidays found in the specified calendar and date range.");
             }
 
             int addedCount = 0;
-            var existingHolidays = await _context.TblHolidays
+            var existingHolidays = await context.TblHolidays
                 .Where(h => !h.IsDeleted && h.HolidayDate >= startDate && h.HolidayDate <= endDate)
                 .Select(h => h.HolidayDate)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             var existingDates = new HashSet<DateOnly>(existingHolidays);
 
@@ -157,7 +156,7 @@ public sealed class HolidayService : IHolidayService
             {
                 if (!existingDates.Contains(holiday.HolidayDate))
                 {
-                    _context.TblHolidays.Add(new TblHoliday
+                    context.TblHolidays.Add(new TblHoliday
                     {
                         Name = holiday.Name,
                         HolidayDate = holiday.HolidayDate,
@@ -172,15 +171,15 @@ public sealed class HolidayService : IHolidayService
 
             if (addedCount > 0)
             {
-                await _context.SaveChangesAsync();
+                await context.SaveChangesAsync(cancellationToken);
             }
 
             return Result<int>.Success(addedCount, $"Successfully imported {addedCount} new holidays.");
         }
         catch (Exception ex)
         {
-            return Result<int>.Failure($"Failed to import holidays: {ex.Message}");
+            logger?.LogError(ex, "ImportGoogleCalendarHolidaysAsync => Failed to import holidays for {CalendarId}", calendarId);
+            return Result<int>.SystemError("Failed to import holidays.");
         }
     }
-
 }

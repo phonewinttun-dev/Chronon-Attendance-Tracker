@@ -3,10 +3,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ACST.Domain.DTOs.Semester;
 
-public class SemesterDto
+public sealed record SemesterDto
 {
     public long Id { get; set; }
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public DateOnly? LectureEndDate { get; set; }
@@ -14,11 +14,11 @@ public class SemesterDto
     public DateTime UpdatedAt { get; set; }
 }
 
-public class CreateSemesterRequest
+public sealed record CreateSemesterRequest
 {
     [Required]
     [MaxLength(255)]
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     [Required]
     public DateOnly StartDate { get; set; }
@@ -29,11 +29,11 @@ public class CreateSemesterRequest
     public DateOnly? LectureEndDate { get; set; }
 }
 
-public class UpdateSemesterRequest
+public sealed record UpdateSemesterRequest
 {
     [Required]
     [MaxLength(255)]
-    public string Name { get; set; } = null!;
+    public string Name { get; set; } = string.Empty;
 
     [Required]
     public DateOnly StartDate { get; set; }

@@ -75,14 +75,16 @@ public sealed class ClassSessionService : IClassSessionService
     }
 
     #region Get All Sessions
-    public async Task<PagedResult<ClassSessionDto>> GetSessionsAsync(GetClassSessionsRequest request)
+    public async Task<Result<PagedResult<ClassSessionDto>>> GetSessionsAsync(GetClassSessionsRequest request, CancellationToken cancellationToken = default)
     {
         if (request is null)
         {
-            return PagedResult<ClassSessionDto>.Failure("Request cannot be null.");
+            return Result<PagedResult<ClassSessionDto>>.Validation("Request cannot be null.");
         }
         try
         {
+            var pageNumber = request.PageNumber.NormalizePageNumber();
+            var pageSize = request.PageSize.NormalizePageSize();
             var query = activeSession;
             if (request.SemesterId.HasValue) query = query.Where(s => s.SemesterId == request.SemesterId.Value);
             if (request.ModuleId.HasValue) query = query.Where(s => s.ModuleId == request.ModuleId.Value);
@@ -91,17 +93,16 @@ public sealed class ClassSessionService : IClassSessionService
             if (!string.IsNullOrEmpty(request.Status)) query = query.Where(s => s.Status == request.Status);
             if (request.DayOfWeek.HasValue) query = query.Where(s => (int)s.SessionDate.DayOfWeek == request.DayOfWeek.Value);
 
-            int totalCount = await query.CountAsync();
+            int totalCount = await query.CountAsync(cancellationToken);
             if (totalCount == 0)
             {
-                return PagedResult<ClassSessionDto>.Success(new List<ClassSessionDto>(), new Pagination(request.PageNumber, request.PageSize, 0));
+                return Result<PagedResult<ClassSessionDto>>.Success(PagedResult<ClassSessionDto>.Success([], new Pagination(pageNumber, pageSize, 0)));
             }
 
             var orderedQuery = query.OrderBy(s => s.StartDatetime);
 
             var items = await orderedQuery
-                    .Skip((request.PageNumber - 1) * request.PageSize)
-                    .Take(request.PageSize)
+                    .Paginate(pageNumber, pageSize)
                     .Select(s => new ClassSessionDto
                     {
                         Id = s.Id,
@@ -118,21 +119,21 @@ public sealed class ClassSessionService : IClassSessionService
                         MagicLinkToken = s.MagicLinkToken,
                         GoogleEventId = s.GoogleEventId
                     })
-                    .ToListAsync();
+                    .ToListAsync(cancellationToken);
 
-            var pagination = new Pagination(request.PageNumber, request.PageSize, totalCount);
+            var pagination = new Pagination(pageNumber, pageSize, totalCount);
 
-            return PagedResult<ClassSessionDto>.Success(items, pagination);
+            return Result<PagedResult<ClassSessionDto>>.Success(PagedResult<ClassSessionDto>.Success(items, pagination));
         }
         catch (Exception ex)
         {
-            return PagedResult<ClassSessionDto>.Failure($"Failed to retrieve sessions: {ex.Message}");
+            return Result<PagedResult<ClassSessionDto>>.SystemError($"Failed to retrieve sessions: {ex.Message}");
         }
     }
     #endregion
 
     #region Get Session By Id
-    public async Task<Result<ClassSessionDto>> GetSessionByIdAsync(long id)
+    public async Task<Result<ClassSessionDto>> GetSessionByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -165,7 +166,7 @@ public sealed class ClassSessionService : IClassSessionService
     #endregion
 
     #region Generate Sessions
-    public async Task<Result> GenerateSessionsAsync(GenerateSessionsRequest request)
+    public async Task<Result> GenerateSessionsAsync(GenerateSessionsRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -309,7 +310,7 @@ public sealed class ClassSessionService : IClassSessionService
     #endregion
 
     #region Sync Google Calendar Event
-    public async Task SyncGoogleCalendarEventAsync(long sessionId)
+    public async Task SyncGoogleCalendarEventAsync(long sessionId, CancellationToken cancellationToken = default)
     {
         await Task.CompletedTask;
         /*
@@ -348,7 +349,7 @@ public sealed class ClassSessionService : IClassSessionService
     #endregion
 
     #region Update Session Status
-    public async Task<Result> UpdateSessionStatusAsync(long id, UpdateSessionStatusRequest request)
+    public async Task<Result> UpdateSessionStatusAsync(long id, UpdateSessionStatusRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -389,7 +390,7 @@ public sealed class ClassSessionService : IClassSessionService
     #endregion
 
     #region Bulk Update Session Status
-    public async Task<Result> BulkUpdateSessionStatusAsync(BulkUpdateSessionStatusRequest request)
+    public async Task<Result> BulkUpdateSessionStatusAsync(BulkUpdateSessionStatusRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -446,7 +447,7 @@ public sealed class ClassSessionService : IClassSessionService
     #endregion
 
     #region Mark Attendance with Magic Link
-    public async Task<Result<string>> MarkAttendanceWithMagicLinkAsync(Guid token)
+    public async Task<Result<string>> MarkAttendanceWithMagicLinkAsync(Guid token, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -488,7 +489,7 @@ public sealed class ClassSessionService : IClassSessionService
     #endregion
 
     #region Update Session
-    public async Task<Result> UpdateSessionAsync(long id, UpdateClassSessionRequest request)
+    public async Task<Result> UpdateSessionAsync(long id, UpdateClassSessionRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -551,7 +552,7 @@ public sealed class ClassSessionService : IClassSessionService
     #endregion
 
     #region Delete Session
-    public async Task<Result> DeleteSessionAsync(long id)
+    public async Task<Result> DeleteSessionAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {

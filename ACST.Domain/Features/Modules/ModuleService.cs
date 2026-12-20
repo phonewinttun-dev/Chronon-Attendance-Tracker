@@ -67,15 +67,17 @@ public sealed class ModuleService : IModuleService
     }
 
     #region Get All Modules
-    public async Task<PagedResult<ModuleDto>> GetAllModulesAsync(PaginationRequest request, long? semesterId = null)
+    public async Task<Result<PagedResult<ModuleDto>>> GetAllModulesAsync(PaginationRequest request, long? semesterId = null, CancellationToken cancellationToken = default)
     {
         if (request is null)
         {
-            return PagedResult<ModuleDto>.Failure("Pagination request cannot be null.");
+            return Result<PagedResult<ModuleDto>>.Validation("Pagination request cannot be null.");
         }
 
         try
         {
+            var pageNumber = request.PageNumber.NormalizePageNumber();
+            var pageSize = request.PageSize.NormalizePageSize();
             var query = ActiveModuleQuery;
 
             if (semesterId.HasValue)
@@ -83,10 +85,10 @@ public sealed class ModuleService : IModuleService
                 query = query.Where(m => m.SemesterId == semesterId.Value);
             }
 
-            int totalCount = await query.CountAsync();
+            int totalCount = await query.CountAsync(cancellationToken);
             if (totalCount == 0)
             {
-                return PagedResult<ModuleDto>.Success(new List<ModuleDto>(), new Pagination(request.PageNumber, request.PageSize, 0));
+                return Result<PagedResult<ModuleDto>>.Success(PagedResult<ModuleDto>.Success([], new Pagination(pageNumber, pageSize, 0)));
             }
 
             query = query.OrderBy(m => m.Name);
@@ -120,9 +122,8 @@ public sealed class ModuleService : IModuleService
                         m.CreatedAt,
                         m.UpdatedAt
                     })
-                    .Skip((request.PageNumber - 1) * request.PageSize)
-                    .Take(request.PageSize)
-                    .ToListAsync();
+                    .Paginate(pageNumber, pageSize)
+                    .ToListAsync(cancellationToken);
 
                 var items = rawItems.Select(m => {
                     var completed = m.PresentSessions + m.AbsentSessions;
@@ -145,19 +146,19 @@ public sealed class ModuleService : IModuleService
                     };
                 }).ToList();
 
-                var pagination = new Pagination(request.PageNumber, request.PageSize, totalCount);
+                var pagination = new Pagination(pageNumber, pageSize, totalCount);
 
-                return PagedResult<ModuleDto>.Success(items, pagination);
+                return Result<PagedResult<ModuleDto>>.Success(PagedResult<ModuleDto>.Success(items, pagination));
         }
         catch (Exception ex)
         {
-            return PagedResult<ModuleDto>.Failure($"Failed to retrieve modules: {ex.Message}");
+            return Result<PagedResult<ModuleDto>>.SystemError($"Failed to retrieve modules: {ex.Message}");
         }
     }
     #endregion
 
     #region Get module by ID
-    public async Task<Result<ModuleDto>> GetModuleByIdAsync(long id)
+    public async Task<Result<ModuleDto>> GetModuleByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -226,7 +227,7 @@ public sealed class ModuleService : IModuleService
     #endregion
 
     #region Create Module
-    public async Task<Result<ModuleDto>> CreateModuleAsync(CreateModuleRequest request)
+    public async Task<Result<ModuleDto>> CreateModuleAsync(CreateModuleRequest request, CancellationToken cancellationToken = default)
     {
         // Validations
         if (request.Schedules != null && request.Schedules.Any())
@@ -276,14 +277,15 @@ public sealed class ModuleService : IModuleService
             await _context.SaveChangesAsync(); // Generates module.Id
 
             // Save schedules if any
-            if (request.Schedules != null && request.Schedules.Any())
+            if (request.Schedules != null && request.Schedules.Any() && request.SemesterId.HasValue)
             {
+                var semesterIdValue = request.SemesterId.Value;
                 foreach (var schRequest in request.Schedules)
                 {
                     var schedule = new TblRecurringSchedule
                     {
                         ModuleId = module.Id,
-                        SemesterId = request.SemesterId.Value,
+                        SemesterId = semesterIdValue,
                         DayOfWeek = schRequest.DayOfWeek,
                         StartTime = schRequest.StartTime,
                         EndTime = schRequest.EndTime,
@@ -300,7 +302,7 @@ public sealed class ModuleService : IModuleService
                 {
                     await _classSessionService.GenerateSessionsAsync(new GenerateSessionsRequest
                     {
-                        SemesterId = request.SemesterId.Value,
+                        SemesterId = semesterIdValue,
                         ModuleId = module.Id,
                         SyncWithGoogleCalendar = request.SyncWithGoogleCalendar
                     });
@@ -319,7 +321,7 @@ public sealed class ModuleService : IModuleService
                         ModuleId = s.ModuleId,
                         ModuleName = module.Name,
                         SemesterId = s.SemesterId,
-                        SemesterName = s.Semester != null ? s.Semester.Name : null,
+                        SemesterName = s.Semester != null ? s.Semester.Name : string.Empty,
                         DayOfWeek = s.DayOfWeek,
                         StartTime = s.StartTime,
                         EndTime = s.EndTime,
@@ -362,7 +364,7 @@ public sealed class ModuleService : IModuleService
     #endregion
 
     #region Update Module
-    public async Task<Result<ModuleDto>> UpdateModuleAsync(long id, UpdateModuleRequest request)
+    public async Task<Result<ModuleDto>> UpdateModuleAsync(long id, UpdateModuleRequest request, CancellationToken cancellationToken = default)
     {
         // Validation
         if (request.Schedules != null)
@@ -509,7 +511,7 @@ public sealed class ModuleService : IModuleService
                     ModuleId = s.ModuleId,
                     ModuleName = module.Name,
                     SemesterId = s.SemesterId,
-                    SemesterName = s.Semester != null ? s.Semester.Name : null,
+                    SemesterName = s.Semester != null ? s.Semester.Name : string.Empty,
                     DayOfWeek = s.DayOfWeek,
                     StartTime = s.StartTime,
                     EndTime = s.EndTime,
@@ -549,7 +551,7 @@ public sealed class ModuleService : IModuleService
     #endregion
 
     #region Delete Module
-    public async Task<Result> DeleteModuleAsync(long id)
+    public async Task<Result> DeleteModuleAsync(long id, CancellationToken cancellationToken = default)
     {
         try
         {
