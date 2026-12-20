@@ -1,4 +1,5 @@
 @page "/holidays"
+@implements IDisposable
 @using ACST.WebApp.Models
 @inject HttpClient Http
 @inject AuthStateService AuthState
@@ -24,31 +25,36 @@
 {
     <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo mb-8 font-mono">
         <h2 class="text-base font-black mb-4 text-foreground tracking-tight font-sans">Fetch Holidays from Google Calendar</h2>
-        
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div>
-                <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">Google Calendar ID</label>
-                <input type="text" class="w-full p-2 bg-card border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary h-9" @bind="_calendarId" placeholder="e.g. en.mm#holiday@group.v.calendar.google.com" />
-                <p class="text-[10px] text-muted-foreground mt-1">Use <code>en.mm#holiday@group.v.calendar.google.com</code> for Myanmar, <code>en.usa#holiday@group.v.calendar.google.com</code> for US.</p>
+
+        <EditForm Model="@this" OnValidSubmit="FetchGoogleHolidays">
+            <DataAnnotationsValidator />
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">Google Calendar ID</label>
+                    <InputText class="w-full p-2 bg-card border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary h-9"
+                               @bind-Value="_calendarId"
+                               placeholder="e.g. en.mm#holiday@group.v.calendar.google.com" />
+                    <p class="text-[10px] text-muted-foreground mt-1">Use <code>en.mm#holiday@group.v.calendar.google.com</code> for Myanmar, <code>en.usa#holiday@group.v.calendar.google.com</code> for US.</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">Start Date</label>
+                    <DatePicker @bind-Value="_startDate" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">End Date</label>
+                    <DatePicker @bind-Value="_endDate" />
+                </div>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">Start Date</label>
-                <DatePicker @bind-Value="_startDate" />
+
+            <div class="flex items-center gap-3">
+                <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer disabled:opacity-50" disabled="@_isFetching">
+                    @(_isFetching ? "Fetching..." : "Fetch & Save")
+                </button>
+                <button type="button" class="neo-btn bg-card text-foreground border-2 border-border px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer" @onclick="ToggleFetchPanel" disabled="@_isFetching">
+                    Cancel
+                </button>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">End Date</label>
-                <DatePicker @bind-Value="_endDate" />
-            </div>
-        </div>
-        
-        <div class="flex items-center gap-3">
-            <button class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer disabled:opacity-50" @onclick="FetchGoogleHolidays" disabled="@_isFetching">
-                @(_isFetching ? "Fetching..." : "Fetch & Save")
-            </button>
-            <button class="neo-btn bg-card text-foreground border-2 border-border px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer" @onclick="ToggleFetchPanel" disabled="@_isFetching">
-                Cancel
-            </button>
-        </div>
+        </EditForm>
     </div>
 }
 
@@ -143,42 +149,25 @@
     </div>
 }
 
-@if (_showDeleteConfirmModal && _holidayToDelete != null)
-{
-    <div class="neo-scrim flex items-center justify-center z-[150] animate-in fade-in duration-200 p-4" @onclick="CancelDeleteHoliday">
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl p-6 max-w-sm w-full shadow-neo animate-in zoom-in-95 duration-200 font-mono" @onclick:stopPropagation>
-            <div class="flex items-start gap-3 mb-4">
-                <div class="p-2.5 bg-destructive/20 text-destructive border-2 border-black rounded-lg shrink-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
-                </div>
-                <div>
-                    <h3 class="text-base font-black text-foreground font-sans">Delete Holiday?</h3>
-                    <p class="text-xs text-muted-foreground mt-1 font-mono">Are you sure you want to delete this holiday? This action cannot be undone.</p>
-                </div>
-            </div>
-
-            <div class="p-3 bg-muted/40 border-2 border-border rounded-lg text-xs space-y-1 mb-5">
-                <div class="font-black text-foreground font-sans">@_holidayToDelete.Name</div>
-                <div class="text-muted-foreground">Date: <span class="font-bold text-foreground">@_holidayToDelete.HolidayDate.ToString("dd-MM-yyyy")</span></div>
-            </div>
-
-            <div class="flex justify-end gap-3 font-sans">
-                <button type="button" 
-                        class="neo-btn bg-card text-foreground border-2 border-border px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer" 
-                        @onclick="CancelDeleteHoliday">
-                    Cancel
-                </button>
-                <button type="button" 
-                        class="neo-btn-destructive px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer" 
-                        @onclick="ConfirmDeleteHoliday" disabled="@_isDeleting">
-                    @(_isDeleting ? "Deleting..." : "Yes, Delete")
-                </button>
-            </div>
+<ConfirmDialog IsVisible="@(_showDeleteConfirmModal && _holidayToDelete is not null)"
+               Title="Delete Holiday?"
+               ConfirmText="Yes, Delete"
+               IsDestructive="true"
+               IsBusy="@_isDeleting"
+               OnConfirm="ConfirmDeleteHoliday"
+               OnCancel="CancelDeleteHoliday">
+    <p class="text-xs text-muted-foreground mb-3 font-mono">Are you sure you want to delete this holiday? This action cannot be undone.</p>
+    @if (_holidayToDelete is not null)
+    {
+        <div class="p-3 bg-muted/40 border-2 border-border rounded-lg text-xs space-y-1">
+            <div class="font-black text-foreground font-sans">@_holidayToDelete.Name</div>
+            <div class="text-muted-foreground">Date: <span class="font-bold text-foreground">@_holidayToDelete.HolidayDate.ToString("dd-MM-yyyy")</span></div>
         </div>
-    </div>
-}
+    }
+</ConfirmDialog>
 
 @code {
+    private readonly CancellationTokenSource _cts = new();
     private List<HolidayDto>? _holidays;
     private bool _isLoading = true;
     private bool _showErrorDialog = false;
@@ -211,11 +200,8 @@
     {
         try
         {
-            var status = await Http.GetFromJsonAsync<GoogleCalendarStatusResponse>("api/google-auth/status");
-            if (status != null)
-            {
-                _googleCalendarEnabled = status.IsEnabled;
-            }
+            var statusResult = await Http.GetFromJsonAsync<ApiResult<GoogleCalendarStatusResponse>>("api/google-auth/status");
+            _googleCalendarEnabled = statusResult is { IsSuccess: true, Data.IsEnabled: true };
         }
         catch (Exception)
         {
@@ -240,7 +226,7 @@
         _isLoading = true;
         try
         {
-            var result = await Http.GetFromJsonAsync<PagedResult<HolidayDto>>($"api/holidays?pageNumber={_pageNumber}&pageSize={_pageSize}");
+            var result = await Http.GetPagedResultAsync<HolidayDto>($"api/holidays?pageNumber={_pageNumber}&pageSize={_pageSize}", _cts.Token);
             if (result != null && result.IsSuccess)
             {
                 _holidays = result.Data;
@@ -377,5 +363,11 @@
         {
             _isFetching = false;
         }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
     }
 }

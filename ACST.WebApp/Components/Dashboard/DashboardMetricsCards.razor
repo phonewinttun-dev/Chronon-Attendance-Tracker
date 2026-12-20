@@ -1,0 +1,66 @@
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all">
+        <h3 class="text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider mb-2">Today's Classes</h3>
+        <div class="text-4xl font-black text-foreground font-mono">
+            @Summary.TodaySessionsCount
+        </div>
+    </div>
+
+    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer" @onclick="OnNavigateCalendar">
+        <h3 class="text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider mb-2">Upcoming (7 days)</h3>
+        <div class="text-4xl font-black text-foreground font-mono">
+            @Summary.UpcomingSessionsCount
+        </div>
+    </div>
+
+    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer relative overflow-hidden" @onclick="OnSelectModuleTab">
+        <h3 class="text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider mb-2">Semester Attendance</h3>
+        <div class="text-4xl font-black font-mono @GetHealthColorClass(Summary.SemesterHealthRate)">
+            @Summary.SemesterHealthRate%
+        </div>
+        <div class="text-xs text-muted-foreground mt-2 font-mono">
+            Total Classes: <span class="font-bold text-foreground">@Summary.TotalSessions</span>
+        </div>
+    </div>
+
+    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer relative overflow-hidden" @onclick="OnSelectDailyTab">
+        <h3 class="text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider mb-2">Today's Attendance</h3>
+        <div class="text-4xl font-black font-mono @GetHealthColorClass(Summary.TodayAttendanceRate ?? 0)">
+            @(Summary.TodayAttendanceRate ?? 0)%
+        </div>
+    </div>
+</div>
+
+@if (Summary.Warnings.Any())
+{
+    <div class="bg-card border-2 border-black dark:border-destructive p-5 rounded-xl shadow-neo mb-8">
+        <h3 class="text-destructive font-black text-sm mb-2 flex items-center gap-2 font-sans">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 text-destructive shrink-0 lucide lucide-triangle-alert">
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            Alerts
+        </h3>
+        <ul class="list-disc pl-5 text-foreground text-xs space-y-1 font-mono font-bold">
+            @foreach (var warning in Summary.Warnings)
+            {
+                <li>@warning</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public DashboardSummaryDto Summary { get; set; } = new();
+    [Parameter] public EventCallback OnNavigateCalendar { get; set; }
+    [Parameter] public EventCallback OnSelectModuleTab { get; set; }
+    [Parameter] public EventCallback OnSelectDailyTab { get; set; }
+
+    private static string GetHealthColorClass(double rate) => rate switch
+    {
+        >= 75 => "text-primary",
+        >= 60 => "text-amber-500",
+        _ => "text-destructive"
+    };
+}

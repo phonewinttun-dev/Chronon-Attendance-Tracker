@@ -1,0 +1,73 @@
+@if (IsVisible)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="confirm-dialog-title">
+        <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-card border-2 border-black shadow-neo">
+            <div class="flex items-center justify-between px-5 py-4 border-b-2 border-border">
+                <h3 id="confirm-dialog-title" class="text-base font-bold text-foreground">@Title</h3>
+                <button type="button"
+                        class="p-1.5 rounded-lg border-2 border-transparent text-muted-foreground hover:text-foreground hover:border-border transition-colors"
+                        aria-label="Close dialog"
+                        disabled="@IsBusy"
+                        @onclick="OnCancel">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="px-5 py-4 text-sm text-muted-foreground">
+                @if (ChildContent is not null)
+                {
+                    @ChildContent
+                }
+                else
+                {
+                    <p>@Message</p>
+                }
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t-2 border-border">
+                <button type="button"
+                        class="px-4 py-2 text-xs font-mono font-bold rounded-lg border-2 border-border bg-card text-foreground hover:bg-muted transition-colors"
+                        disabled="@IsBusy"
+                        @onclick="OnCancel">
+                    @CancelText
+                </button>
+                @if (!string.IsNullOrWhiteSpace(SecondaryText))
+                {
+                    <button type="button"
+                            class="px-4 py-2 text-xs font-mono font-bold rounded-lg border-2 border-border bg-card text-foreground hover:bg-muted transition-colors"
+                            disabled="@IsBusy"
+                            @onclick="OnSecondary">
+                        @SecondaryText
+                    </button>
+                }
+                <button type="button"
+                        class="px-4 py-2 text-xs font-mono font-bold rounded-lg border-2 border-black shadow-neo-sm transition-all disabled:opacity-60 @(IsDestructive ? "bg-destructive text-destructive-foreground hover:opacity-90" : "bg-primary text-black hover:opacity-90")"
+                        disabled="@IsBusy"
+                        @onclick="OnConfirm">
+                    @(IsBusy ? "Processing..." : ConfirmText)
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public string Title { get; set; } = "Confirm";
+    [Parameter] public string Message { get; set; } = string.Empty;
+    [Parameter] public string ConfirmText { get; set; } = "Confirm";
+    [Parameter] public string? SecondaryText { get; set; }
+    [Parameter] public string CancelText { get; set; } = "Cancel";
+    [Parameter] public bool IsDestructive { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnSecondary { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

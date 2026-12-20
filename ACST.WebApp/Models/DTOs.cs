@@ -157,6 +157,8 @@ public class RecurringScheduleDto
 
 public class CreateSemesterRequest
 {
+    [Required(ErrorMessage = "Semester name is required.")]
+    [StringLength(120)]
     public string Name { get; set; } = string.Empty;
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
@@ -165,6 +167,8 @@ public class CreateSemesterRequest
 
 public class UpdateSemesterRequest
 {
+    [Required(ErrorMessage = "Semester name is required.")]
+    [StringLength(120)]
     public string Name { get; set; } = string.Empty;
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
@@ -173,11 +177,16 @@ public class UpdateSemesterRequest
 
 public class CreateModuleRequest
 {
+    [Required(ErrorMessage = "Module name is required.")]
+    [StringLength(150)]
     public string Name { get; set; } = string.Empty;
+    [Required(ErrorMessage = "Module code is required.")]
+    [StringLength(40)]
     public string ModuleCode { get; set; } = string.Empty;
+    [StringLength(120)]
     public string TeacherName { get; set; } = string.Empty;
     public long? SemesterId { get; set; }
-    public List<CreateRecurringScheduleRequest> Schedules { get; set; } = new();
+    public List<CreateRecurringScheduleRequest> Schedules { get; set; } = [];
     public bool GenerateSessions { get; set; } = false;
     public bool SyncWithGoogleCalendar { get; set; } = false;
 }
@@ -205,8 +214,13 @@ public class UpdateRecurringScheduleRequest
 
 public class UpdateModuleRequest
 {
+    [Required(ErrorMessage = "Module name is required.")]
+    [StringLength(150)]
     public string Name { get; set; } = string.Empty;
+    [Required(ErrorMessage = "Module code is required.")]
+    [StringLength(40)]
     public string ModuleCode { get; set; } = string.Empty;
+    [StringLength(120)]
     public string TeacherName { get; set; } = string.Empty;
     public long? SemesterId { get; set; }
     public List<UpdateRecurringScheduleRequest>? Schedules { get; set; }
@@ -231,24 +245,6 @@ public class ApiResult
 {
     public bool IsSuccess { get; set; }
     public string Message { get; set; } = string.Empty;
-}
-
-public class Pagination
-{
-    public int PageNumber { get; set; }
-    public int PageSize { get; set; }
-    public int TotalCount { get; set; }
-    public int TotalPages { get; set; }
-    public bool HasPreviousPage { get; set; }
-    public bool HasNextPage { get; set; }
-}
-
-public class PagedResult<T>
-{
-    public bool IsSuccess { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public List<T> Data { get; set; } = new();
-    public Pagination Pagination { get; set; } = null!;
 }
 
 public class SearchModuleDto

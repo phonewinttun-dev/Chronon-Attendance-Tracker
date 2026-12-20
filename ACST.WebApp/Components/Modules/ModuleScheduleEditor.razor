@@ -1,0 +1,161 @@
+@if (!Schedules.Any())
+{
+    <p class="text-xs text-muted-foreground italic mb-4 font-mono">No schedules added yet. Click the button below to add a schedule.</p>
+}
+else
+{
+    <div class="space-y-3 mb-4">
+        @for (int i = 0; i < Schedules.Count; i++)
+        {
+            var index = i;
+            var sch = Schedules[i];
+            var valState = i < ValidationStates.Count ? ValidationStates[i] : new ScheduleValidationState();
+            <div class="bg-muted/20 p-3.5 rounded-xl border-2 @(valState.HasErrors ? "border-destructive/60 bg-destructive/5" : "border-border") shadow-neo-sm space-y-3">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">Day of Week</label>
+                        <CustomSelect TValue="short" @bind-Value="sch.DayOfWeek" Size="sm">
+                            <CustomSelectOption TValue="short" Value="@((short)1)" Text="Monday" />
+                            <CustomSelectOption TValue="short" Value="@((short)2)" Text="Tuesday" />
+                            <CustomSelectOption TValue="short" Value="@((short)3)" Text="Wednesday" />
+                            <CustomSelectOption TValue="short" Value="@((short)4)" Text="Thursday" />
+                            <CustomSelectOption TValue="short" Value="@((short)5)" Text="Friday" />
+                            <CustomSelectOption TValue="short" Value="@((short)6)" Text="Saturday" />
+                            <CustomSelectOption TValue="short" Value="@((short)0)" Text="Sunday" />
+                        </CustomSelect>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">Start Time</label>
+                        <input type="time"
+                               class="w-full p-2 bg-background border-2 @(valState.HasTimeError ? "border-destructive focus:ring-destructive" : "border-border focus:ring-primary") rounded-lg text-foreground text-xs font-mono font-bold shadow-neo-sm focus:outline-none focus:ring-2"
+                               @bind="sch.StartTime"
+                               aria-label="Start time"
+                               aria-invalid="@(valState.HasTimeError ? "true" : "false")" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">End Time</label>
+                        <input type="time"
+                               class="w-full p-2 bg-background border-2 @(valState.HasTimeError ? "border-destructive focus:ring-destructive" : "border-border focus:ring-primary") rounded-lg text-foreground text-xs font-mono font-bold shadow-neo-sm focus:outline-none focus:ring-2"
+                               @bind="sch.EndTime"
+                               aria-label="End time"
+                               aria-invalid="@(valState.HasTimeError ? "true" : "false")" />
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button"
+                                class="neo-btn-destructive px-3 py-2 rounded-lg text-xs font-bold shadow-neo-sm w-full md:w-auto cursor-pointer"
+                                @onclick="() => OnRemove.InvokeAsync(index)"
+                                aria-label="Remove schedule">
+                            Remove
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-2.5 border-t border-border/40 space-y-2.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <label class="text-xs font-bold text-foreground font-mono uppercase tracking-wider">Schedule Scope</label>
+                        <div class="inline-flex p-0.5 bg-muted rounded-lg border-2 border-border shadow-neo-sm" role="radiogroup" aria-label="Schedule scope">
+                            <button type="button"
+                                    class="px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(!sch.IsCustomRange ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground")"
+                                    @onclick="() => OnToggleScope.InvokeAsync((sch, false))">
+                                Full Semester
+                            </button>
+                            <button type="button"
+                                    class="px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(sch.IsCustomRange ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground")"
+                                    @onclick="() => OnToggleScope.InvokeAsync((sch, true))">
+                                Custom Date Range
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (!sch.IsCustomRange)
+                    {
+                        <div class="bg-card/60 p-2.5 rounded-lg border border-border/60 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="inline-block w-2 h-2 rounded-full bg-primary border border-border"></span>
+                                <span class="text-xs font-mono text-muted-foreground">
+                                    @if (Semester is not null)
+                                    {
+                                        <span>Active for full semester: <strong>@Semester.StartDate.ToString("MMM dd, yyyy")</strong> to <strong>@Semester.EndDate.ToString("MMM dd, yyyy")</strong></span>
+                                    }
+                                    else
+                                    {
+                                        <span>Active for the entire semester duration.</span>
+                                    }
+                                </span>
+                            </div>
+                            <span class="text-[10px] font-mono uppercase font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded border border-border">Standard</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-muted-foreground mb-1 font-mono uppercase tracking-wider flex items-center justify-between">
+                                    <span>Effective Start Date</span>
+                                    <span class="text-[10px] text-muted-foreground bg-card px-1.5 py-0.5 rounded border border-border">Optional</span>
+                                </label>
+                                <input type="date"
+                                       min="@(Semester?.StartDate.ToString("yyyy-MM-dd"))"
+                                       max="@(Semester?.EndDate.ToString("yyyy-MM-dd"))"
+                                       class="w-full p-2 bg-background border-2 @(valState.HasDateError ? "border-destructive focus:ring-destructive" : "border-border focus:ring-primary") rounded-lg text-foreground text-xs font-mono font-bold shadow-neo-sm focus:outline-none focus:ring-2"
+                                       value="@(sch.EffectiveStartDate?.ToString("yyyy-MM-dd") ?? string.Empty)"
+                                       @onchange="@(e => sch.EffectiveStartDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateOnly.Parse(e.Value.ToString()!))"
+                                       aria-label="Effective start date"
+                                       aria-invalid="@(valState.HasDateError ? "true" : "false")" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-muted-foreground mb-1 font-mono uppercase tracking-wider flex items-center justify-between">
+                                    <span>Effective End Date</span>
+                                    <span class="text-[10px] text-muted-foreground bg-card px-1.5 py-0.5 rounded border border-border">Optional</span>
+                                </label>
+                                <input type="date"
+                                       min="@(Semester?.StartDate.ToString("yyyy-MM-dd"))"
+                                       max="@(Semester?.EndDate.ToString("yyyy-MM-dd"))"
+                                       class="w-full p-2 bg-background border-2 @(valState.HasDateError ? "border-destructive focus:ring-destructive" : "border-border focus:ring-primary") rounded-lg text-foreground text-xs font-mono font-bold shadow-neo-sm focus:outline-none focus:ring-2"
+                                       value="@(sch.EffectiveEndDate?.ToString("yyyy-MM-dd") ?? string.Empty)"
+                                       @onchange="@(e => sch.EffectiveEndDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateOnly.Parse(e.Value.ToString()!))"
+                                       aria-label="Effective end date"
+                                       aria-invalid="@(valState.HasDateError ? "true" : "false")" />
+                            </div>
+                        </div>
+                        @if (Semester is not null)
+                        {
+                            <p class="text-[11px] font-mono text-muted-foreground">Semester window: @Semester.StartDate.ToString("MMM dd, yyyy") to @Semester.EndDate.ToString("MMM dd, yyyy")</p>
+                        }
+                    }
+
+                    @if (valState.HasTimeError)
+                    {
+                        <p class="text-xs text-destructive font-mono font-bold" role="alert">@valState.TimeErrorMessage</p>
+                    }
+                    @if (valState.HasDateError)
+                    {
+                        <p class="text-xs text-destructive font-mono font-bold" role="alert">@valState.DateErrorMessage</p>
+                    }
+                    @if (valState.HasConflict)
+                    {
+                        <div class="p-2 bg-destructive/10 border-2 border-destructive rounded-lg text-xs font-mono font-bold text-destructive flex items-center gap-2" role="alert">
+                            <span>Conflict:</span>
+                            <span>@valState.ConflictMessage</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<button type="button"
+        class="neo-btn bg-card text-foreground border-2 border-border px-3 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer"
+        @onclick="OnAdd">
+    + Add Schedule
+</button>
+
+@code {
+    [Parameter, EditorRequired] public List<ScheduleEntryFormModel> Schedules { get; set; } = [];
+    [Parameter] public List<ScheduleValidationState> ValidationStates { get; set; } = [];
+    [Parameter] public SemesterDto? Semester { get; set; }
+    [Parameter] public EventCallback OnAdd { get; set; }
+    [Parameter] public EventCallback<int> OnRemove { get; set; }
+    [Parameter] public EventCallback<(ScheduleEntryFormModel Schedule, bool IsCustom)> OnToggleScope { get; set; }
+}

@@ -1,0 +1,78 @@
+@if (IsVisible)
+{
+    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo mb-8 font-mono">
+        <h2 class="text-base font-black mb-4 text-foreground tracking-tight font-sans">@Title</h2>
+
+        <EditForm Model="@Model" OnValidSubmit="OnSubmit">
+            <DataAnnotationsValidator />
+
+            <div class="mb-4">
+                <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">Name</label>
+                <InputText class="w-full p-2.5 bg-card border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                           Value="@Name"
+                           ValueChanged="NameChanged"
+                           ValueExpression="() => Name"
+                           placeholder="e.g. Fall 2026" />
+                @if (NameError is not null)
+                {
+                    <div class="text-xs text-destructive mt-1">@NameError</div>
+                }
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">Start Date</label>
+                    <DatePicker Value="StartDate" ValueChanged="StartDateChanged" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">End Date</label>
+                    <DatePicker Value="EndDate" ValueChanged="EndDateChanged" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center justify-between">
+                        <span>Lecture End Date</span>
+                        <span class="text-[10px] text-foreground/80 font-bold bg-muted px-1.5 py-0.5 rounded border border-border">Optional</span>
+                    </label>
+                    <DatePicker Value="LectureEndDate" ValueChanged="LectureEndDateChanged" />
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button type="submit"
+                        class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                        disabled="@IsSubmitting">
+                    @(IsSubmitting ? BusyText : SubmitText)
+                </button>
+                @if (ShowCancel)
+                {
+                    <button type="button"
+                            class="neo-btn bg-card text-foreground border-2 border-border px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer"
+                            @onclick="OnCancel">
+                        Cancel
+                    </button>
+                }
+            </div>
+        </EditForm>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public object Model { get; set; } = new();
+    [Parameter] public string Name { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> NameChanged { get; set; }
+    [Parameter] public string? NameError { get; set; }
+    [Parameter] public DateOnly StartDate { get; set; }
+    [Parameter] public EventCallback<DateOnly> StartDateChanged { get; set; }
+    [Parameter] public DateOnly EndDate { get; set; }
+    [Parameter] public EventCallback<DateOnly> EndDateChanged { get; set; }
+    [Parameter] public DateOnly LectureEndDate { get; set; }
+    [Parameter] public EventCallback<DateOnly> LectureEndDateChanged { get; set; }
+    [Parameter] public bool IsSubmitting { get; set; }
+    [Parameter] public string SubmitText { get; set; } = "Save";
+    [Parameter] public string BusyText { get; set; } = "Saving...";
+    [Parameter] public bool ShowCancel { get; set; }
+    [Parameter] public EventCallback OnSubmit { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

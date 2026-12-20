@@ -1,0 +1,109 @@
+@if (IsVisible)
+{
+    <div class="neo-scrim flex items-center justify-center z-50 p-4" @onclick="OnCancel">
+        <div class="neo-modal p-6 max-w-md w-full max-h-[90vh] overflow-y-auto font-mono" @onclick:stopPropagation>
+            <div class="flex justify-between items-start border-b-2 border-border pb-3 mb-4">
+                <div>
+                    <h3 class="text-lg font-black text-foreground tracking-tight font-sans">Edit Session</h3>
+                </div>
+                <button type="button" class="text-muted-foreground hover:text-foreground font-black text-lg cursor-pointer" aria-label="Close modal" @onclick="OnCancel">×</button>
+            </div>
+
+            <div class="space-y-4 mb-6">
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5 font-mono">Module</label>
+                    <CustomSelect TValue="long"
+                                  Value="ModuleId"
+                                  ValueChanged="ModuleIdChanged"
+                                  Placeholder="Select Module"
+                                  EnableSearch="true">
+                        @if (Modules is not null)
+                        {
+                            @foreach (var mod in Modules)
+                            {
+                                <CustomSelectOption TValue="long" Value="@mod.Id" Text="@mod.Name" />
+                            }
+                        }
+                    </CustomSelect>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5 font-mono">Session Date</label>
+                    <DatePicker Value="SessionDate" ValueChanged="SessionDateChanged" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5 font-mono">Start Time</label>
+                        <input type="time"
+                               class="w-full p-2 bg-card border-2 border-border rounded-lg text-foreground text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary shadow-neo-sm"
+                               value="@StartTime.ToString("HH:mm")"
+                               @onchange="OnStartTimeChanged" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5 font-mono">End Time</label>
+                        <input type="time"
+                               class="w-full p-2 bg-card border-2 border-border rounded-lg text-foreground text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary shadow-neo-sm"
+                               value="@EndTime.ToString("HH:mm")"
+                               @onchange="OnEndTimeChanged" />
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-foreground uppercase tracking-wider mb-1.5 font-mono">Status</label>
+                    <CustomSelect TValue="string"
+                                  Value="Status"
+                                  ValueChanged="StatusChanged"
+                                  Placeholder="Select Status">
+                        <CustomSelectOption TValue="string" Value='"Not Marked"' Text="Not Marked" />
+                        <CustomSelectOption TValue="string" Value='"Present"' Text="Present" />
+                        <CustomSelectOption TValue="string" Value='"Absent"' Text="Absent" />
+                        <CustomSelectOption TValue="string" Value='"Cancelled"' Text="Cancelled" />
+                        <CustomSelectOption TValue="string" Value='"Holiday"' Text="Holiday" />
+                    </CustomSelect>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <button type="button" class="neo-btn bg-card hover:bg-muted text-foreground border-2 border-border px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm" @onclick="OnCancel">Cancel</button>
+                <button type="button" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider shadow-neo disabled:opacity-50" @onclick="OnSave" disabled="@IsSaving">
+                    @(IsSaving ? "Saving..." : "Save")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public List<ModuleDto>? Modules { get; set; }
+    [Parameter] public long ModuleId { get; set; }
+    [Parameter] public EventCallback<long> ModuleIdChanged { get; set; }
+    [Parameter] public DateOnly SessionDate { get; set; }
+    [Parameter] public EventCallback<DateOnly> SessionDateChanged { get; set; }
+    [Parameter] public TimeOnly StartTime { get; set; }
+    [Parameter] public EventCallback<TimeOnly> StartTimeChanged { get; set; }
+    [Parameter] public TimeOnly EndTime { get; set; }
+    [Parameter] public EventCallback<TimeOnly> EndTimeChanged { get; set; }
+    [Parameter] public string Status { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> StatusChanged { get; set; }
+    [Parameter] public bool IsSaving { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private async Task OnStartTimeChanged(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var time))
+        {
+            await StartTimeChanged.InvokeAsync(time);
+        }
+    }
+
+    private async Task OnEndTimeChanged(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var time))
+        {
+            await EndTimeChanged.InvokeAsync(time);
+        }
+    }
+}

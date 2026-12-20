@@ -1,4 +1,5 @@
 @page "/calendar"
+@implements IDisposable
 @using ACST.WebApp.Models
 @using System.Globalization
 @inject HttpClient Http
@@ -295,6 +296,7 @@
 }
 
 @code {
+    private readonly CancellationTokenSource _cts = new();
     private bool _isLoading = true;
     private bool _isUpdating = false;
     private bool _isDeleting = false;
@@ -366,7 +368,7 @@
     {
         try
         {
-            var result = await Http.GetFromJsonAsync<PagedResult<SemesterDto>>("api/semesters");
+            var result = await Http.GetPagedResultAsync<SemesterDto>("api/semesters", _cts.Token);
             if (result != null && result.IsSuccess)
             {
                 _semesters = result.Data;
@@ -386,7 +388,7 @@
             // Load holidays if not loaded yet
             if (_holidays == null || !_holidays.Any())
             {
-                var holResult = await Http.GetFromJsonAsync<PagedResult<HolidayDto>>("api/holidays");
+                var holResult = await Http.GetPagedResultAsync<HolidayDto>("api/holidays", _cts.Token);
                 if (holResult != null && holResult.IsSuccess)
                 {
                     _holidays = holResult.Data ?? new();
@@ -399,13 +401,13 @@
             var startStr = startOfMonth.ToString("yyyy-MM-dd");
             var endStr = endOfMonth.ToString("yyyy-MM-dd");
             
-            string url = $"api/classsessions?startDate={startStr}&endDate={endStr}&pageSize=1000";
+            string url = $"api/classsessions?startDate={startStr}&endDate={endStr}&pageSize=100";
             if (_selectedSemesterId > 0)
             {
                 url += $"&semesterId={_selectedSemesterId}";
             }
 
-            var sessResult = await Http.GetFromJsonAsync<PagedResult<ClassSessionDto>>(url);
+            var sessResult = await Http.GetPagedResultAsync<ClassSessionDto>(url, _cts.Token);
             if (sessResult != null && sessResult.IsSuccess)
             {
                 _sessions = sessResult.Data ?? new();
@@ -654,5 +656,11 @@
             _showDeleteConfirmModal = false;
             _sessionToDelete = null;
         }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
     }
 }

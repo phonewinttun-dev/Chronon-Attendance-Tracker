@@ -1,0 +1,73 @@
+<div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo mb-8 font-mono">
+    <div class="flex justify-between items-center mb-4">
+        <div class="flex items-center gap-2">
+            <button type="button" class="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-all focus:outline-none cursor-pointer" @onclick="OnCancel" title="Back to Modules">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            </button>
+            <h2 class="text-base font-black text-foreground tracking-tight font-sans">Edit Module</h2>
+        </div>
+        <button type="button" class="text-muted-foreground hover:text-foreground text-xs font-bold font-mono cursor-pointer" @onclick="OnCancel">Cancel</button>
+    </div>
+
+    <EditForm Model="@Model" OnValidSubmit="OnSave">
+        <DataAnnotationsValidator />
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div>
+                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Name</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.Name" placeholder="e.g. Introduction to CS" />
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Code</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.ModuleCode" placeholder="e.g. CS-101" />
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Teacher Name</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.TeacherName" placeholder="e.g. John Doe" />
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Semester</label>
+                <CustomSelect TValue="string" Value="SemesterIdStr" ValueChanged="SemesterIdStrChanged" Placeholder="Select Semester (Optional)...">
+                    <CustomSelectOption TValue="string" Value='""' Text="Select Semester (Optional)..." />
+                    @if (Semesters is not null)
+                    {
+                        @foreach (var sem in Semesters)
+                        {
+                            <CustomSelectOption TValue="string" Value="@sem.Id.ToString()" Text="@sem.Name" />
+                        }
+                    }
+                </CustomSelect>
+            </div>
+        </div>
+
+        <div class="mt-6 border-t-2 border-border/40 pt-4 mb-6">
+            <h3 class="text-sm font-black text-foreground mb-4 font-sans">Schedules</h3>
+            <ModuleScheduleEditor Schedules="@Schedules"
+                                  ValidationStates="@ValidationStates"
+                                  Semester="@SelectedSemester"
+                                  OnAdd="OnAddSchedule"
+                                  OnRemove="OnRemoveSchedule"
+                                  OnToggleScope="OnToggleScope" />
+        </div>
+
+        <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" disabled="@IsSubmitting">
+            @(IsSubmitting ? "Saving..." : "Save Changes")
+        </button>
+    </EditForm>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public UpdateModuleRequest Model { get; set; } = new();
+    [Parameter] public string SemesterIdStr { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> SemesterIdStrChanged { get; set; }
+    [Parameter] public List<SemesterDto>? Semesters { get; set; }
+    [Parameter] public SemesterDto? SelectedSemester { get; set; }
+    [Parameter] public List<ScheduleEntryFormModel> Schedules { get; set; } = [];
+    [Parameter] public List<ScheduleValidationState> ValidationStates { get; set; } = [];
+    [Parameter] public bool IsSubmitting { get; set; }
+    [Parameter] public EventCallback OnAddSchedule { get; set; }
+    [Parameter] public EventCallback<int> OnRemoveSchedule { get; set; }
+    [Parameter] public EventCallback<(ScheduleEntryFormModel Schedule, bool IsCustom)> OnToggleScope { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

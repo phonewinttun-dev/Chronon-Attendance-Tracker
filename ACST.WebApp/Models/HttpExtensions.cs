@@ -1,18 +1,36 @@
-using System;
-using System.Net.Http;
+using System.Net;
 using System.Net.Http.Json;
-using System.Threading.Tasks;
+using ACST.Shared;
 
 namespace ACST.WebApp.Models;
 
 public static class HttpExtensions
 {
+    public static async Task<PagedResult<T>?> GetPagedResultAsync<T>(
+        this HttpClient http,
+        string requestUri,
+        CancellationToken cancellationToken = default)
+    {
+        var envelope = await http.GetFromJsonAsync<ApiResult<PagedResult<T>>>(requestUri, cancellationToken);
+        if (envelope is null)
+        {
+            return null;
+        }
+
+        if (!envelope.IsSuccess)
+        {
+            return PagedResult<T>.Failure(envelope.Message);
+        }
+
+        return envelope.Data;
+    }
+
     public static async Task<string> GetFriendlyErrorMessageAsync(this HttpResponseMessage response, string defaultPrefix)
     {
         try
         {
             var errorResult = await response.Content.ReadFromJsonAsync<ApiResult>();
-            if (errorResult != null && !string.IsNullOrEmpty(errorResult.Message))
+            if (errorResult is not null && !string.IsNullOrEmpty(errorResult.Message))
             {
                 return $"{defaultPrefix}: {errorResult.Message}";
             }
@@ -27,11 +45,12 @@ public static class HttpExtensions
         {
             reason = response.StatusCode switch
             {
-                System.Net.HttpStatusCode.BadRequest => "Bad Request",
-                System.Net.HttpStatusCode.Unauthorized => "Unauthorized",
-                System.Net.HttpStatusCode.Forbidden => "Forbidden",
-                System.Net.HttpStatusCode.NotFound => "Not Found",
-                System.Net.HttpStatusCode.InternalServerError => "Internal Server Error",
+                HttpStatusCode.BadRequest => "Bad Request",
+                HttpStatusCode.Unauthorized => "Unauthorized",
+                HttpStatusCode.Forbidden => "Forbidden",
+                HttpStatusCode.NotFound => "Not Found",
+                HttpStatusCode.Conflict => "Conflict",
+                HttpStatusCode.InternalServerError => "Internal Server Error",
                 _ => response.StatusCode.ToString()
             };
         }
@@ -40,14 +59,9 @@ public static class HttpExtensions
 
     public static string GetFriendlyErrorMessage(this Exception ex, string defaultPrefix)
     {
-        if (ex is HttpRequestException httpEx)
+        if (ex is HttpRequestException { StatusCode: { } statusCode })
         {
-            if (httpEx.StatusCode.HasValue)
-            {
-                var code = (int)httpEx.StatusCode.Value;
-                var name = httpEx.StatusCode.Value.ToString();
-                return $"{defaultPrefix}: {name} ({code})";
-            }
+            return $"{defaultPrefix}: {statusCode} ({(int)statusCode})";
         }
 
         var msg = ex.Message;
@@ -56,7 +70,6 @@ public static class HttpExtensions
             var parts = msg.Split(',');
             if (parts.Length >= 3)
             {
-                // parts[1] is the code (e.g. 400), parts[2] is the reason (e.g. Bad Request)
                 return $"{defaultPrefix}: {parts[2].Trim()} ({parts[1].Trim()})";
             }
             return $"{defaultPrefix}: Bad Request (400)";
