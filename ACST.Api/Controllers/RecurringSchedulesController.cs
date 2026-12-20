@@ -10,50 +10,48 @@ namespace ACST.Api.Controllers;
 [Authorize]
 [Route("api/modules/{moduleId}/recurring-schedules")]
 [ApiController]
-public sealed class RecurringSchedulesController : ControllerBase
+public sealed class RecurringSchedulesController(IRecurringScheduleService scheduleService) : ControllerBase
 {
-    private readonly IRecurringScheduleService _scheduleService;
-
-    public RecurringSchedulesController(IRecurringScheduleService scheduleService)
-    {
-        _scheduleService = scheduleService;
-    }
-
     [HttpGet]
     [HasPermission(Permissions.RecurringSchedules.View)]
-    public async Task<IActionResult> GetByModule(long moduleId)
+    public async Task<IActionResult> GetByModule(long moduleId, CancellationToken cancellationToken = default)
     {
-        var result = await _scheduleService.GetSchedulesByModuleAsync(moduleId);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await scheduleService.GetSchedulesByModuleAsync(moduleId, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPost("{semesterId}")]
     [HasPermission(Permissions.RecurringSchedules.Manage)]
-    public async Task<IActionResult> Create(long moduleId, long semesterId, [FromBody] CreateRecurringScheduleRequest request)
+    public async Task<IActionResult> Create(long moduleId, long semesterId, [FromBody] CreateRecurringScheduleRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid)
-            return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _scheduleService.CreateScheduleAsync(moduleId, semesterId, request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await scheduleService.CreateScheduleAsync(moduleId, semesterId, request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPut("~/api/recurring-schedules/{id}")]
     [HasPermission(Permissions.RecurringSchedules.Manage)]
-    public async Task<IActionResult> Update(long id, [FromBody] UpdateRecurringScheduleRequest request)
+    public async Task<IActionResult> Update(long id, [FromBody] UpdateRecurringScheduleRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid)
-            return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _scheduleService.UpdateScheduleAsync(id, request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await scheduleService.UpdateScheduleAsync(id, request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpDelete("~/api/recurring-schedules/{id}")]
     [HasPermission(Permissions.RecurringSchedules.Manage)]
-    public async Task<IActionResult> Delete(long id)
+    public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken = default)
     {
-        var result = await _scheduleService.DeleteScheduleAsync(id);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await scheduleService.DeleteScheduleAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
+
+    private IActionResult MapError(Result result) => result.ErrorType switch
+    {
+        ErrorType.Validation => BadRequest(result),
+        ErrorType.Unauthorized => Unauthorized(result),
+        ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result),
+        ErrorType.NotFound => NotFound(result),
+        ErrorType.Conflict => Conflict(result),
+        ErrorType.SystemError => StatusCode(StatusCodes.Status500InternalServerError, result),
+        _ => BadRequest(result)
+    };
 }

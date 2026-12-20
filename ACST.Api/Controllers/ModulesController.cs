@@ -10,58 +10,56 @@ namespace ACST.Api.Controllers;
 [Authorize]
 [Route("api/[controller]")]
 [ApiController]
-public sealed class ModulesController : ControllerBase
+public sealed class ModulesController(IModuleService moduleService) : ControllerBase
 {
-    private readonly IModuleService _moduleService;
-
-    public ModulesController(IModuleService moduleService)
-    {
-        _moduleService = moduleService;
-    }
-
     [HttpGet]
     [HasPermission(Permissions.Modules.View)]
-    public async Task<IActionResult> GetAll([FromQuery] PaginationRequest request, long? semesterId = null)
+    public async Task<IActionResult> GetAll([FromQuery] PaginationRequest request, long? semesterId = null, CancellationToken cancellationToken = default)
     {
-        var result = await _moduleService.GetAllModulesAsync(request, semesterId);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await moduleService.GetAllModulesAsync(request, semesterId, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpGet("{id}")]
     [HasPermission(Permissions.Modules.View)]
-    public async Task<IActionResult> GetById(long id)
+    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken = default)
     {
-        var result = await _moduleService.GetModuleByIdAsync(id);
-        return result.IsSuccess ? Ok(result) : NotFound(result);
+        var result = await moduleService.GetModuleByIdAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPost]
     [HasPermission(Permissions.Modules.Create)]
-    public async Task<IActionResult> Create([FromBody] CreateModuleRequest request)
+    public async Task<IActionResult> Create([FromBody] CreateModuleRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid)
-            return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _moduleService.CreateModuleAsync(request);
-        return result.IsSuccess ? CreatedAtAction(nameof(GetById), new { id = result.Data?.Id }, result) : BadRequest(result);
+        var result = await moduleService.CreateModuleAsync(request, cancellationToken);
+        return result.IsSuccess ? CreatedAtAction(nameof(GetById), new { id = result.Data?.Id }, result) : MapError(result);
     }
 
     [HttpPut("{id}")]
     [HasPermission(Permissions.Modules.Update)]
-    public async Task<IActionResult> Update(long id, [FromBody] UpdateModuleRequest request)
+    public async Task<IActionResult> Update(long id, [FromBody] UpdateModuleRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid)
-            return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _moduleService.UpdateModuleAsync(id, request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await moduleService.UpdateModuleAsync(id, request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpDelete("{id}")]
     [HasPermission(Permissions.Modules.Delete)]
-    public async Task<IActionResult> Delete(long id)
+    public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken = default)
     {
-        var result = await _moduleService.DeleteModuleAsync(id);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await moduleService.DeleteModuleAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
+
+    private IActionResult MapError(Result result) => result.ErrorType switch
+    {
+        ErrorType.Validation => BadRequest(result),
+        ErrorType.Unauthorized => Unauthorized(result),
+        ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result),
+        ErrorType.NotFound => NotFound(result),
+        ErrorType.Conflict => Conflict(result),
+        ErrorType.SystemError => StatusCode(StatusCodes.Status500InternalServerError, result),
+        _ => BadRequest(result)
+    };
 }

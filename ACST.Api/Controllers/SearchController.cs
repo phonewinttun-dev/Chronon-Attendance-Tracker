@@ -11,33 +11,52 @@ namespace ACST.Api.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [HasPermission(Permissions.Search.View)]
-public sealed class SearchController : ControllerBase
+public sealed class SearchController(ISearchService searchService) : ControllerBase
 {
-    private readonly ISearchService _searchService;
-
-    public SearchController(ISearchService searchService)
-    {
-        _searchService = searchService;
-    }
-
     [HttpGet("modules")]
-    public async Task<IActionResult> SearchModules([FromQuery] SearchDto? searchRequest = null, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10, [FromQuery] long? semesterId = null)
+    public async Task<IActionResult> SearchModules(
+        [FromQuery] SearchDto? searchRequest = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] long? semesterId = null,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _searchService.SearchModuleAsync(searchRequest ?? new SearchDto(), pageNumber, pageSize, semesterId);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await searchService.SearchModuleAsync(searchRequest ?? new SearchDto(), pageNumber, pageSize, semesterId, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpGet("semesters")]
-    public async Task<IActionResult> SearchSemesters([FromQuery] SearchDto? searchRequest = null, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
+    public async Task<IActionResult> SearchSemesters(
+        [FromQuery] SearchDto? searchRequest = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _searchService.SearchSemesterAsync(searchRequest ?? new SearchDto(), pageNumber, pageSize);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await searchService.SearchSemesterAsync(searchRequest ?? new SearchDto(), pageNumber, pageSize, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpGet("sessions")]
-    public async Task<IActionResult> SearchSessions([FromQuery] SearchDto? searchRequest = null, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10, [FromQuery] long? semesterId = null, [FromQuery] long? moduleId = null)
+    public async Task<IActionResult> SearchSessions(
+        [FromQuery] SearchDto? searchRequest = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] long? semesterId = null,
+        [FromQuery] long? moduleId = null,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _searchService.SearchSessionAsync(searchRequest ?? new SearchDto(), pageNumber, pageSize, semesterId, moduleId);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await searchService.SearchSessionAsync(searchRequest ?? new SearchDto(), pageNumber, pageSize, semesterId, moduleId, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
+
+    private IActionResult MapError(Result result) => result.ErrorType switch
+    {
+        ErrorType.Validation => BadRequest(result),
+        ErrorType.Unauthorized => Unauthorized(result),
+        ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result),
+        ErrorType.NotFound => NotFound(result),
+        ErrorType.Conflict => Conflict(result),
+        ErrorType.SystemError => StatusCode(StatusCodes.Status500InternalServerError, result),
+        _ => BadRequest(result)
+    };
 }

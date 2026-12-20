@@ -11,119 +11,97 @@ namespace ACST.Api.Controllers;
 [Route("api/google-auth")]
 [Route("api/googlecalendar")]
 [ApiController]
-public sealed class GoogleCalendarController : ControllerBase
+public sealed class GoogleCalendarController(
+    IGoogleCalendarService calendarService,
+    IHolidayService holidayService,
+    IConfiguration configuration,
+    ILogger<GoogleCalendarController> logger) : ControllerBase
 {
-    private readonly IGoogleCalendarService _calendarService;
-    private readonly IHolidayService _holidayService;
-    private readonly IConfiguration _configuration;
-    private readonly ILogger<GoogleCalendarController> _logger;
-
-    public GoogleCalendarController(
-        IGoogleCalendarService calendarService,
-        IHolidayService holidayService,
-        IConfiguration configuration,
-        ILogger<GoogleCalendarController> logger)
-    {
-        _calendarService = calendarService;
-        _holidayService = holidayService;
-        _configuration = configuration;
-        _logger = logger;
-    }
-
-    #region Status Endpoint
-
     [HttpGet("status")]
     [HasPermission(Permissions.GoogleCalendar.Manage)]
-    public async Task<IActionResult> GetStatus()
+    public async Task<IActionResult> GetStatus(CancellationToken cancellationToken = default)
     {
-        bool isEnabled = _calendarService is not DisabledGoogleCalendarService;
+        bool isEnabled = calendarService is not DisabledGoogleCalendarService;
         bool isConnected = false;
 
         if (isEnabled)
         {
-            var connectedResult = await _calendarService.IsConnectedAsync();
+            var connectedResult = await calendarService.IsConnectedAsync(cancellationToken);
             isConnected = connectedResult.IsSuccess && connectedResult.Data;
         }
 
-        return Ok(new { IsEnabled = isEnabled, IsConnected = isConnected });
+        return Ok(Result<object>.Success(new { IsEnabled = isEnabled, IsConnected = isConnected }));
     }
-
-    #endregion
-
-    #region Connect Endpoint
 
     [HttpGet("connect")]
     [HasPermission(Permissions.GoogleCalendar.Manage)]
-    public async Task<IActionResult> Connect([FromQuery] string? redirectUrl)
+    public async Task<IActionResult> Connect([FromQuery] string? redirectUrl, CancellationToken cancellationToken = default)
     {
-        bool isEnabled = _calendarService is not DisabledGoogleCalendarService;
-        if (!isEnabled)
+        if (calendarService is DisabledGoogleCalendarService)
         {
-            return BadRequest("Google Calendar integration is disabled.");
+            return BadRequest(Result.Failure("Google Calendar integration is disabled."));
         }
 
         var redirectUri = $"{Request.Scheme}://{Request.Host}/api/google-auth/callback";
-        var authUrlResult = await _calendarService.GetAuthorizationUrlAsync(redirectUri, redirectUrl);
+        var authUrlResult = await calendarService.GetAuthorizationUrlAsync(redirectUri, redirectUrl, cancellationToken);
 
-        if (!authUrlResult.IsSuccess)
+        if (!authUrlResult.IsSuccess || authUrlResult.Data is not { } authUrl)
         {
-            return BadRequest(authUrlResult.Message);
+            return MapError(authUrlResult);
         }
 
-        return Redirect(authUrlResult.Data!);
+        return Redirect(authUrl);
     }
-
-    #endregion
-
-    #region Callback Endpoint
 
     [HttpGet("callback")]
     [AllowAnonymous]
-    public async Task<IActionResult> Callback([FromQuery] string code, [FromQuery] string? state, [FromQuery] string? error)
+    public async Task<IActionResult> Callback(
+        [FromQuery] string code,
+        [FromQuery] string? state,
+        [FromQuery] string? error,
+        CancellationToken cancellationToken = default)
     {
-        bool isEnabled = _calendarService is not DisabledGoogleCalendarService;
-        if (!isEnabled)
+        if (calendarService is DisabledGoogleCalendarService)
         {
-            return BadRequest("Google Calendar integration is disabled.");
+            return BadRequest(Result.Failure("Google Calendar integration is disabled."));
         }
 
         if (!string.IsNullOrEmpty(error))
         {
-            return BadRequest($"Authorization failed: {error}");
+            return BadRequest(Result.Validation($"Authorization failed: {error}"));
         }
 
         if (string.IsNullOrEmpty(code))
         {
-            return BadRequest("Authorization code is missing.");
+            return BadRequest(Result.Validation("Authorization code is missing."));
         }
 
         var redirectUri = $"{Request.Scheme}://{Request.Host}/api/google-auth/callback";
-        var exchangeResult = await _calendarService.ExchangeCodeAndStoreTokenAsync(code, redirectUri);
+        var exchangeResult = await calendarService.ExchangeCodeAndStoreTokenAsync(code, redirectUri, cancellationToken);
 
         if (!exchangeResult.IsSuccess)
         {
-            return BadRequest(exchangeResult.Message);
+            return MapError(exchangeResult);
         }
 
-        // Auto-import default holidays for the current year
         try
         {
-            var holidayCalendarId = _configuration["GoogleCalendar:HolidayCalendarId"] ?? "en.mm#holiday@group.v.calendar.google.com";
+            var holidayCalendarId = configuration["GoogleCalendar:HolidayCalendarId"] ?? "en.mm#holiday@group.v.calendar.google.com";
             var currentYear = DateTime.UtcNow.Year;
             var startDate = new DateOnly(currentYear, 1, 1);
             var endDate = new DateOnly(currentYear, 12, 31);
-            
-            _logger.LogInformation("Auto-importing holidays for {Year} from calendar {CalendarId} after successful OAuth connection.", currentYear, holidayCalendarId);
-            await _holidayService.ImportGoogleCalendarHolidaysAsync(holidayCalendarId, startDate, endDate);
+
+            logger.LogInformation("Auto-importing holidays for {Year} from calendar {CalendarId} after successful OAuth connection.", currentYear, holidayCalendarId);
+            await holidayService.ImportGoogleCalendarHolidaysAsync(holidayCalendarId, startDate, endDate, cancellationToken);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to automatically import holidays on Google Calendar connection callback.");
+            logger.LogWarning(ex, "Failed to automatically import holidays on Google Calendar connection callback.");
         }
 
-        if (!string.IsNullOrEmpty(state) && Url.IsLocalUrl(state))
+        if (state is { Length: > 0 } localState && Url.IsLocalUrl(localState))
         {
-            return Redirect(state!);
+            return Redirect(localState);
         }
 
         return Content("<html><body style='font-family: sans-serif; text-align: center; padding-top: 50px; background-color: #0f172a; color: #f8fafc;'>" +
@@ -131,28 +109,27 @@ public sealed class GoogleCalendarController : ControllerBase
                        "<p>You can close this window now.</p></body></html>", "text/html");
     }
 
-    #endregion
-
-    #region Disconnect Endpoint
-
     [HttpPost("disconnect")]
     [HasPermission(Permissions.GoogleCalendar.Manage)]
-    public async Task<IActionResult> Disconnect()
+    public async Task<IActionResult> Disconnect(CancellationToken cancellationToken = default)
     {
-        bool isEnabled = _calendarService is not DisabledGoogleCalendarService;
-        if (!isEnabled)
+        if (calendarService is DisabledGoogleCalendarService)
         {
-            return BadRequest("Google Calendar integration is disabled.");
+            return BadRequest(Result.Failure("Google Calendar integration is disabled."));
         }
 
-        var result = await _calendarService.DisconnectAsync();
-        if (!result.IsSuccess)
-        {
-            return BadRequest(result.Message);
-        }
-
-        return Ok(new { Message = "Disconnected successfully." });
+        var result = await calendarService.DisconnectAsync(cancellationToken);
+        return result.IsSuccess ? Ok(Result.Success("Disconnected successfully.")) : MapError(result);
     }
 
-    #endregion
+    private IActionResult MapError(Result result) => result.ErrorType switch
+    {
+        ErrorType.Validation => BadRequest(result),
+        ErrorType.Unauthorized => Unauthorized(result),
+        ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result),
+        ErrorType.NotFound => NotFound(result),
+        ErrorType.Conflict => Conflict(result),
+        ErrorType.SystemError => StatusCode(StatusCodes.Status500InternalServerError, result),
+        _ => BadRequest(result)
+    };
 }

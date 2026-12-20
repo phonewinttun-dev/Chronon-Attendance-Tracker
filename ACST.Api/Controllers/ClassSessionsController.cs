@@ -1,3 +1,4 @@
+using System.Net;
 using ACST.Api.Middleware;
 using ACST.Domain.DTOs.ClassSession;
 using ACST.Domain.Features.ClassSessions;
@@ -5,100 +6,83 @@ using ACST.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using System.Net;
 
 namespace ACST.Api.Controllers;
 
 [Authorize]
 [Route("api/[controller]")]
 [ApiController]
-public sealed class ClassSessionsController : ControllerBase
+public sealed class ClassSessionsController(IClassSessionService sessionService) : ControllerBase
 {
-    private readonly IClassSessionService _sessionService;
-
-    public ClassSessionsController(IClassSessionService sessionService)
-    {
-        _sessionService = sessionService;
-    }
-
     [HttpGet]
     [HasPermission(Permissions.ClassSessions.View)]
-    public async Task<IActionResult> Get([FromQuery] GetClassSessionsRequest request)
+    public async Task<IActionResult> Get([FromQuery] GetClassSessionsRequest request, CancellationToken cancellationToken = default)
     {
-        var result = await _sessionService.GetSessionsAsync(request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await sessionService.GetSessionsAsync(request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpGet("{id}")]
     [HasPermission(Permissions.ClassSessions.View)]
-    public async Task<IActionResult> GetById(long id)
+    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken = default)
     {
-        var result = await _sessionService.GetSessionByIdAsync(id);
-        return result.IsSuccess ? Ok(result) : NotFound(result);
+        var result = await sessionService.GetSessionByIdAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPost("generate")]
     [HasPermission(Permissions.ClassSessions.Manage)]
-    public async Task<IActionResult> Generate([FromBody] GenerateSessionsRequest request)
+    public async Task<IActionResult> Generate([FromBody] GenerateSessionsRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid) return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _sessionService.GenerateSessionsAsync(request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await sessionService.GenerateSessionsAsync(request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPatch("{id}/status")]
     [HasPermission(Permissions.ClassSessions.Manage)]
-    public async Task<IActionResult> UpdateStatus(long id, [FromBody] UpdateSessionStatusRequest request)
+    public async Task<IActionResult> UpdateStatus(long id, [FromBody] UpdateSessionStatusRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid) return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _sessionService.UpdateSessionStatusAsync(id, request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await sessionService.UpdateSessionStatusAsync(id, request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPatch("bulk-status")]
     [HasPermission(Permissions.ClassSessions.Manage)]
-    public async Task<IActionResult> BulkUpdateStatus([FromBody] BulkUpdateSessionStatusRequest request)
+    public async Task<IActionResult> BulkUpdateStatus([FromBody] BulkUpdateSessionStatusRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid) return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _sessionService.BulkUpdateSessionStatusAsync(request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await sessionService.BulkUpdateSessionStatusAsync(request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPut("{id}")]
     [HasPermission(Permissions.ClassSessions.Manage)]
-    public async Task<IActionResult> Update(long id, [FromBody] UpdateClassSessionRequest request)
+    public async Task<IActionResult> Update(long id, [FromBody] UpdateClassSessionRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid) return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _sessionService.UpdateSessionAsync(id, request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await sessionService.UpdateSessionAsync(id, request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpDelete("{id}")]
     [HasPermission(Permissions.ClassSessions.Delete)]
-    public async Task<IActionResult> Delete(long id)
+    public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken = default)
     {
-        var result = await _sessionService.DeleteSessionAsync(id);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await sessionService.DeleteSessionAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     // Public Magic Link Endpoint
     [HttpGet("magic-link/{token}")]
     [AllowAnonymous]
     [EnableRateLimiting("magic-link-policy")]
-    public async Task<IActionResult> MagicLink(Guid token)
+    public async Task<IActionResult> MagicLink(Guid token, CancellationToken cancellationToken = default)
     {
-        var result = await _sessionService.MarkAttendanceWithMagicLinkAsync(token);
+        var result = await sessionService.MarkAttendanceWithMagicLinkAsync(token, cancellationToken);
 
         string title = WebUtility.HtmlEncode(result.IsSuccess ? "Success" : "Error");
-        string message = WebUtility.HtmlEncode(result.IsSuccess ? result.Data! : result.Message);
+        string message = WebUtility.HtmlEncode(result.IsSuccess ? result.Data ?? string.Empty : result.Message);
         string color = result.IsSuccess ? "#98d68b" : (result.Message == "Already marked as present." ? "#b4cea9" : "#ffb4ab");
         string bgColor = "#11140f";
 
-        // Beautiful Obsidian-style HTML response
         var html = $@"
         <!DOCTYPE html>
         <html lang='en'>
@@ -124,12 +108,22 @@ public sealed class ClassSessionsController : ControllerBase
         return Content(html, "text/html");
     }
 
-    // Attendance Update Endpoint
     [HttpPost("attendance")]
     [HasPermission(Permissions.ClassSessions.Manage)]
-    public async Task<IActionResult> MarkAttendance([FromBody] DashboardAttendanceRequest request)
+    public async Task<IActionResult> MarkAttendance([FromBody] DashboardAttendanceRequest request, CancellationToken cancellationToken = default)
     {
-        var result = await _sessionService.UpdateSessionStatusAsync(request.SessionId, new UpdateSessionStatusRequest { Status = request.Status });
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await sessionService.UpdateSessionStatusAsync(request.SessionId, new UpdateSessionStatusRequest { Status = request.Status }, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
+
+    private IActionResult MapError(Result result) => result.ErrorType switch
+    {
+        ErrorType.Validation => BadRequest(result),
+        ErrorType.Unauthorized => Unauthorized(result),
+        ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result),
+        ErrorType.NotFound => NotFound(result),
+        ErrorType.Conflict => Conflict(result),
+        ErrorType.SystemError => StatusCode(StatusCodes.Status500InternalServerError, result),
+        _ => BadRequest(result)
+    };
 }

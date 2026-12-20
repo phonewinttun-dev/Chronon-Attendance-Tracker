@@ -10,47 +10,51 @@ namespace ACST.Api.Controllers.Analytics;
 [Route("api/[controller]")]
 [ApiController]
 [HasPermission(Permissions.Analytics.View)]
-public sealed class AnalyticsController : ControllerBase
+public sealed class AnalyticsController(IAnalyticsService analyticsService) : ControllerBase
 {
-    private readonly IAnalyticsService _analyticsService;
-
-    public AnalyticsController(IAnalyticsService analyticsService)
-    {
-        _analyticsService = analyticsService;
-    }
-
     [HttpGet("overall/{semesterId}")]
-    public async Task<IActionResult> GetOverall(long semesterId)
+    public async Task<IActionResult> GetOverall(long semesterId, CancellationToken cancellationToken = default)
     {
-        var result = await _analyticsService.GetOverallAnalyticsAsync(semesterId);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await analyticsService.GetOverallAnalyticsAsync(semesterId, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpGet("modules/{moduleId}/{semesterId}")]
-    public async Task<IActionResult> GetByModule(long moduleId, long semesterId)
+    public async Task<IActionResult> GetByModule(long moduleId, long semesterId, CancellationToken cancellationToken = default)
     {
-        var result = await _analyticsService.GetModuleAnalyticsAsync(moduleId, semesterId);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await analyticsService.GetModuleAnalyticsAsync(moduleId, semesterId, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpGet("/api/semesters/{id}/dashboard/summary")]
-    public async Task<IActionResult> GetDashboardSummary(long id)
+    public async Task<IActionResult> GetDashboardSummary(long id, CancellationToken cancellationToken = default)
     {
-        var result = await _analyticsService.GetDashboardSummaryAsync(id);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await analyticsService.GetDashboardSummaryAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpGet("/api/semesters/{id}/dashboard/daily-weekly")]
-    public async Task<IActionResult> GetDashboardDailyWeekly(long id, [FromQuery] int? month = null)
+    public async Task<IActionResult> GetDashboardDailyWeekly(long id, [FromQuery] int? month = null, CancellationToken cancellationToken = default)
     {
-        var result = await _analyticsService.GetDashboardDailyWeeklyAsync(id, month);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await analyticsService.GetDashboardDailyWeeklyAsync(id, month, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpGet("/api/semesters/{id}/dashboard/modules")]
-    public async Task<IActionResult> GetDashboardModules(long id, [FromQuery] int? month = null)
+    public async Task<IActionResult> GetDashboardModules(long id, [FromQuery] int? month = null, CancellationToken cancellationToken = default)
     {
-        var result = await _analyticsService.GetDashboardModulesAsync(id, month);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await analyticsService.GetDashboardModulesAsync(id, month, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
+
+    private IActionResult MapError(Result result) => result.ErrorType switch
+    {
+        ErrorType.Validation => BadRequest(result),
+        ErrorType.Unauthorized => Unauthorized(result),
+        ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result),
+        ErrorType.NotFound => NotFound(result),
+        ErrorType.Conflict => Conflict(result),
+        ErrorType.SystemError => StatusCode(StatusCodes.Status500InternalServerError, result),
+        _ => BadRequest(result)
+    };
 }

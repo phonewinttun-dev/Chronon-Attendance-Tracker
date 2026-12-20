@@ -1,0 +1,32 @@
+{
+  "ConnectionStrings": {
+    "DefaultConnection": ""
+  },
+  "JwtSettings": {
+    "SecretKey": "YourSuperSecretKeyForJWTSigningMustBeLongEnough123!",
+    "Issuer": "Chronon",
+    "Audience": "ChrononUsers",
+    "AccessTokenExpiryMinutes": 45,
+    "RefreshTokenExpiryDays": 7
+  },
+  "GoogleCalendar": {
+    "Enabled": false,
+    "ClientId": "",
+    "ClientSecret": ""
+  },
+  "Email": {
+    "FromAddress": "no-reply@chronon.local",
+    "FromName": "Chronon",
+    "Host": "",
+    "Port": 587,
+    "Username": "",
+    "Password": "",
+    "EnableSsl": true
+  },
+  "Cors": {
+    "AllowedOrigins": [
+      "https://localhost:7094",
+      "http://localhost:5199"
+    ]
+  }
+}

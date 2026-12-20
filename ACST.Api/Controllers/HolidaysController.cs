@@ -10,50 +10,48 @@ namespace ACST.Api.Controllers;
 [Authorize]
 [Route("api/[controller]")]
 [ApiController]
-public sealed class HolidaysController : ControllerBase
+public sealed class HolidaysController(IHolidayService holidayService) : ControllerBase
 {
-    private readonly IHolidayService _holidayService;
-
-    public HolidaysController(IHolidayService holidayService)
-    {
-        _holidayService = holidayService;
-    }
-
     [HttpGet]
     [HasPermission(Permissions.Holidays.View)]
-    public async Task<IActionResult> GetAll([FromQuery] int? pageNumber, [FromQuery] int? pageSize)
+    public async Task<IActionResult> GetAll([FromQuery] int? pageNumber, [FromQuery] int? pageSize, CancellationToken cancellationToken = default)
     {
-        var result = await _holidayService.GetAllHolidaysAsync(pageNumber, pageSize);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await holidayService.GetAllHolidaysAsync(pageNumber, pageSize, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPost]
     [HasPermission(Permissions.Holidays.Manage)]
-    public async Task<IActionResult> Create([FromBody] CreateHolidayRequest request)
+    public async Task<IActionResult> Create([FromBody] CreateHolidayRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid)
-            return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _holidayService.CreateHolidayAsync(request);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await holidayService.CreateHolidayAsync(request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpPost("import-google")]
     [HasPermission(Permissions.Holidays.Manage)]
-    public async Task<IActionResult> ImportGoogleHolidays([FromBody] ImportGoogleHolidaysRequest request)
+    public async Task<IActionResult> ImportGoogleHolidays([FromBody] ImportGoogleHolidaysRequest request, CancellationToken cancellationToken = default)
     {
-        if (!ModelState.IsValid)
-            return BadRequest(Result.Failure("Invalid request parameters."));
-
-        var result = await _holidayService.ImportGoogleCalendarHolidaysAsync(request.CalendarId, request.StartDate, request.EndDate);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await holidayService.ImportGoogleCalendarHolidaysAsync(request.CalendarId, request.StartDate, request.EndDate, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
     [HttpDelete("{id}")]
     [HasPermission(Permissions.Holidays.Manage)]
-    public async Task<IActionResult> Delete(long id)
+    public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken = default)
     {
-        var result = await _holidayService.DeleteHolidayAsync(id);
-        return result.IsSuccess ? Ok(result) : BadRequest(result);
+        var result = await holidayService.DeleteHolidayAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
     }
+
+    private IActionResult MapError(Result result) => result.ErrorType switch
+    {
+        ErrorType.Validation => BadRequest(result),
+        ErrorType.Unauthorized => Unauthorized(result),
+        ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result),
+        ErrorType.NotFound => NotFound(result),
+        ErrorType.Conflict => Conflict(result),
+        ErrorType.SystemError => StatusCode(StatusCodes.Status500InternalServerError, result),
+        _ => BadRequest(result)
+    };
 }

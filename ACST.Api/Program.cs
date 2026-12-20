@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Text;
+using System.Threading.RateLimiting;
 using ACST.Api.Extensions;
 using ACST.Api.Middleware;
 using ACST.Domain.Features;
@@ -5,42 +8,62 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
-using System.Text;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
+using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
-builder.Configuration.AddUserSecrets<Program>(optional: true);
+var assemblyName = Assembly.GetEntryAssembly()?.GetName().Name ?? "ACST.Api";
 
-builder.Services.AddControllers();
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .WriteTo.Console()
+    .WriteTo.File($"logs/{assemblyName}.log", rollingInterval: RollingInterval.Hour)
+    .CreateLogger();
 
-// Add Domain feature services and DB Context
-builder.AddDomain();
-
-// Add Database & Supabase Health Checks
-builder.Services.AddDatabaseHealthChecks();
-
-builder.Services.AddOpenApi(options =>
+try
 {
-    options.AddDocumentTransformer((document, _, _) =>
+    Log.Information("[ACST.Api] Main => Starting application");
+
+    var builder = WebApplication.CreateBuilder(args);
+    builder.AddStageConfig();
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
+
+    builder.Services.AddSerilog((services, lc) => lc
+        .MinimumLevel.Information()
+        .ReadFrom.Services(services)
+        .WriteTo.Console()
+        .WriteTo.File($"logs/{assemblyName}.log", rollingInterval: RollingInterval.Hour));
+
+    builder.Services.AddControllers();
+
+    // Add Domain feature services and DB Context
+    builder.AddDomain();
+
+    // Add Database & Supabase Health Checks
+    builder.Services.AddDatabaseHealthChecks();
+
+    builder.Services.AddOpenApi(options =>
     {
-        document.Components ??= new OpenApiComponents();
-        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        options.AddDocumentTransformer((document, _, _) =>
         {
-            Type = SecuritySchemeType.Http,
-            Scheme = "bearer",
-            BearerFormat = "JWT",
-            Description = "JWT Authorization header using the Bearer scheme. Example: \"Bearer {token}\""
-        };
-        return Task.CompletedTask;
+            document.Components ??= new OpenApiComponents();
+            document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+            document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "JWT Authorization header using the Bearer scheme. Example: \"Bearer {token}\""
+            };
+            return Task.CompletedTask;
+        });
     });
-});
 
-
-    // Add JWT Authentication
+    // Add JWT Authentication (fail closed if secret key is missing or too short)
     var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-    var secretKey = jwtSettings["SecretKey"] ?? "default_secret_key_at_least_32_chars_long";
+    var secretKey = jwtSettings["SecretKey"];
+    if (string.IsNullOrWhiteSpace(secretKey) || secretKey.Length < 32)
+    {
+        throw new InvalidOperationException("JwtSettings:SecretKey must be configured and at least 32 characters long.");
+    }
 
     builder.Services.AddAuthentication(options =>
     {
@@ -65,8 +88,8 @@ builder.Services.AddOpenApi(options =>
     builder.Services.AddAuthorization();
 
     // Add CORS policy for Blazor WebApp
-    var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-        ?? new[] { "https://localhost:7094", "http://localhost:5199" };
+    string[] allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+        ?? ["https://localhost:7094", "http://localhost:5199"];
 
     builder.Services.AddCors(options =>
     {
@@ -103,17 +126,17 @@ builder.Services.AddOpenApi(options =>
 
     var app = builder.Build();
 
-    // Custom Middlewares 
+    // Middleware pipeline (ExceptionHandler -> HSTS/HTTPS -> Routing -> CORS -> Auth -> Authz -> Endpoints)
     app.UseMiddleware<GlobalExceptionMiddleware>();
     app.UseMiddleware<SecurityHeadersMiddleware>();
-
-    // Configure the HTTP request pipeline.
-    app.UseCors("AllowAll");
 
     if (!app.Environment.IsDevelopment())
     {
         app.UseHttpsRedirection();
     }
+
+    app.UseRouting();
+    app.UseCors("AllowAll");
 
     if (app.Environment.IsDevelopment())
     {
@@ -132,9 +155,57 @@ builder.Services.AddOpenApi(options =>
     app.UseAuthorization();
     app.UseRateLimiter();
 
-    // Health Checks Endpoint
     app.MapAppHealthChecks();
-
     app.MapControllers();
 
     app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "[ACST.Api] Main => Application terminated unexpectedly");
+    throw;
+}
+finally
+{
+    Log.CloseAndFlush();
+}
+
+internal static class StageConfigExtensions
+{
+    public static void AddStageConfig(this WebApplicationBuilder builder)
+    {
+        var dir = new DirectoryInfo(builder.Environment.ContentRootPath);
+        string? configDir = null;
+
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "Config");
+            if (File.Exists(Path.Combine(candidate, "appsettings.json")))
+            {
+                configDir = candidate;
+                break;
+            }
+            dir = dir.Parent;
+        }
+
+        if (configDir is null)
+        {
+            return;
+        }
+
+        var baseConfigPath = Path.Combine(configDir, "appsettings.json");
+        builder.Configuration.AddJsonFile(baseConfigPath, optional: false, reloadOnChange: true);
+
+        var stage = new ConfigurationBuilder()
+            .AddJsonFile(baseConfigPath, optional: false)
+            .Build()["Stage"];
+
+        if (string.IsNullOrWhiteSpace(stage))
+        {
+            throw new InvalidOperationException("Stage must be configured in Config/appsettings.json.");
+        }
+
+        var stageConfigPath = Path.Combine(configDir, $"custom-settings-{stage}.json");
+        builder.Configuration.AddJsonFile(stageConfigPath, optional: false, reloadOnChange: true);
+    }
+}
