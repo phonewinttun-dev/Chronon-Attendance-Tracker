@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>Chronon logo</title><g transform="translate(-29.06 -29.06) scale(1.227)">
+  
+  <!-- Chronon Time-Window symbol: opposing recurring schedule arcs + present pulse diamond -->
+  <path fill="#0F172A"
+        d="M 128 28 A 100 100 0 0 0 38 172 L 70 156 A 64 64 0 0 1 128 64 Z"/>
+  <path fill="#0F172A"
+        d="M 128 228 A 100 100 0 0 0 218 84 L 186 100 A 64 64 0 0 1 128 192 Z"/>
+  <polygon fill="#10B981" points="128,92 164,128 128,164 92,128"/>
+</g></svg>

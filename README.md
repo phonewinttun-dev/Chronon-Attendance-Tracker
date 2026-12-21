@@ -3,7 +3,6 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-blue.svg)](https://dotnet.microsoft.com/)
 [![Database](https://img.shields.io/badge/Database-Supabase%20%2F%20PostgreSQL-3ECF8E.svg)](https://supabase.com/)
 [![Frontend](https://img.shields.io/badge/Frontend-Blazor%20WASM%20%2B%20TailwindCSS-purple.svg)](https://dotnet.microsoft.com/en-us/apps/aspnet/web-apps/blazor)
-[![Background Jobs](https://img.shields.io/badge/Background%20Jobs-Hangfire-red.svg)](https://www.hangfire.io/)
 [![API Docs](https://img.shields.io/badge/API%20Docs-Scalar%20%2F%20OpenAPI-orange.svg)](https://scalar.com/)
 
 **Chronon** is a personal academic operations platform designed to organize class schedules, monitor attendance rates in real time, and streamline attendance logging through Google Calendar synchronization, time-window-validated passwordless magic links, and background automation.

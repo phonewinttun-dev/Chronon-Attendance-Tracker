@@ -28,8 +28,6 @@ public sealed partial class ClassSessionService(
 
     private int? CurrentUserId => CurrentUser?.UserId;
 
-    private bool IsAdmin => CurrentUser?.IsAdmin ?? false;
-
     private bool CanAccess(TblSession session)
     {
         var user = CurrentUser;
