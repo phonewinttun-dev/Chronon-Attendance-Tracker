@@ -1,10 +1,11 @@
 using System.Security.Claims;
+using ACST.Shared;
 
 namespace ACST.Api.Middleware;
 
 public sealed class UserContextMiddleware
 {
-    public const string ContextItemKey = "CurrentUserContext";
+    public const string ContextItemKey = CurrentUserContext.ContextItemKey;
     private readonly RequestDelegate _next;
 
     public UserContextMiddleware(RequestDelegate next)
