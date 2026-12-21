@@ -23,7 +23,7 @@
             }
         </h1>
         <p class="text-xs text-muted-foreground font-mono mt-1">
-            @(ModuleId.HasValue && _selectedModule != null ? $"{_selectedModule.ModuleCode} • {_selectedModule.TeacherName}" : "Select a module to view sessions")
+            @(ModuleId.HasValue && _selectedModule != null ? $"{_selectedModule.ModuleCode} â€¢ {_selectedModule.TeacherName}" : "Select a module to view sessions")
         </p>
     </div>
     @if (ModuleId.HasValue)
@@ -52,7 +52,7 @@
 @if (ModuleId.HasValue)
 {
     <!-- Filter Bar -->
-    <div class="flex flex-wrap items-center gap-3 mb-6 bg-card border-2 border-black dark:border-zinc-700 p-5 rounded-xl shadow-neo font-mono">
+    <div class="flex flex-wrap items-center gap-3 mb-6 bg-card border-2 border-border p-5 rounded-xl shadow-neo font-mono">
         <!-- Search Bar -->
         <div class="flex flex-col gap-1.5">
             <label class="text-xs font-bold text-foreground uppercase tracking-wider">Search</label>
@@ -166,13 +166,13 @@
 {
     @if (_viewMode == "table")
     {
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo-lg overflow-hidden font-mono">
+        <div class="bg-card border-2 border-border rounded-xl shadow-neo-lg overflow-hidden font-mono">
             @if (_isLoading)
             {
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs animate-pulse">
                         <thead>
-                            <tr class="border-b-2 border-black dark:border-zinc-700 bg-muted/40">
+                            <tr class="border-b-2 border-border bg-muted/40">
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Date</th>
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Module</th>
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Status</th>
@@ -213,7 +213,7 @@
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
-                            <tr class="border-b-2 border-black dark:border-zinc-700 bg-muted/40">
+                            <tr class="border-b-2 border-border bg-muted/40">
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Date</th>
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Module</th>
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Status</th>
@@ -248,7 +248,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="border-t-2 border-black dark:border-zinc-700 bg-card">
+                <div class="border-t-2 border-border bg-card">
                     <PaginationControl PageNumber="@_pageNumber" TotalPages="@_totalPages" PageChanged="OnPageChanged" />
                 </div>
             }
@@ -349,7 +349,7 @@
 else
 {
     <!-- Filter Bar for Semester -->
-    <div class="flex flex-wrap items-center gap-3 mb-6 bg-card border-2 border-black dark:border-zinc-700 p-4 rounded-xl shadow-neo">
+    <div class="flex flex-wrap items-center gap-3 mb-6 bg-card border-2 border-border p-4 rounded-xl shadow-neo">
         <div class="flex flex-col gap-1.5 min-w-[200px]">
             <label class="text-xs font-mono font-bold text-foreground uppercase tracking-wider">Filter by Semester</label>
             <CustomSelect TValue="long?"
@@ -449,7 +449,7 @@ else
                             <!-- Attendance Metrics -->
                             @if (mod.TotalValidSessions > 0)
                             {
-                                <div class="grid grid-cols-3 gap-x-2 text-xs font-mono font-bold text-muted-foreground border-t-2 border-border/40 pt-3 mb-4 items-center">
+                                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs font-mono font-bold text-muted-foreground border-t-2 border-border/40 pt-3 mb-4">
                                     <div class="flex items-center gap-1.5">
                                         <span>Valid:</span>
                                         <span class="text-foreground font-black">@mod.TotalValidSessions</span>

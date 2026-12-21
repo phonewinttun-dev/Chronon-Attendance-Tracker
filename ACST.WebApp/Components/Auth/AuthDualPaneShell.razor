@@ -1,0 +1,119 @@
+@* Shared dual-pane neo-brutalist shell for Login and Register pages *@
+
+<div class="min-h-screen bg-background text-foreground bg-grid-pattern flex flex-col justify-between p-4 sm:p-6 md:p-10 relative overflow-x-hidden">
+    <!-- Top Navigation Header -->
+    <header class="w-full max-w-6xl mx-auto flex justify-between items-center mb-6 relative z-10">
+        <a href="login"
+           class="flex items-center gap-3 bg-card border-2 border-border px-4 py-2 shadow-neo rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div class="w-8 h-8 bg-white border-2 border-black flex items-center justify-center rounded-lg shrink-0 p-1">
+                <img src="chronon_logo.svg" alt="Chronon logo" class="w-full h-full object-contain block" />
+            </div>
+            <span class="font-black text-lg sm:text-xl tracking-tight uppercase font-sans text-foreground">
+                CHRONON
+                <span class="text-[11px] bg-foreground text-background px-2 py-0.5 rounded font-mono font-bold ml-1 align-middle">STUDENT</span>
+            </span>
+        </a>
+
+        <div class="flex items-center gap-2">
+            <ThemeToggle />
+        </div>
+    </header>
+
+    <!-- Main Dual-Pane Container Card -->
+    <main id="main-content" class="w-full max-w-5xl mx-auto my-auto relative z-10">
+        <div class="bg-card border-2 border-border rounded-2xl shadow-neo-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 @TransitionClass">
+            <!-- LEFT PANEL: Brand Context & Preview Widgets (5 cols) -->
+            <section class="lg:col-span-5 bg-primary text-black border-b-2 lg:border-b-0 lg:border-r-2 border-border p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+                <!-- Geometric Accents -->
+                <div class="absolute -right-8 -bottom-8 w-40 h-40 bg-black opacity-10 rounded-full pointer-events-none" aria-hidden="true"></div>
+                <div class="absolute -left-10 top-1/2 w-32 h-32 bg-white opacity-20 rounded-full pointer-events-none" aria-hidden="true"></div>
+
+                <!-- Optional Top Badges -->
+                @if (ShowTopBadges)
+                {
+                    <div class="flex flex-wrap gap-2 mb-6 relative z-10">
+                        <span class="bg-black text-white border-2 border-black px-3 py-1 text-[11px] font-mono font-bold uppercase rounded-md shadow-neo-sm">
+                            ACADEMIC PORTAL
+                        </span>
+                        <span class="bg-white text-black border-2 border-black px-3 py-1 text-[11px] font-mono font-bold uppercase rounded-md shadow-neo-sm">
+                            @SecondaryBadge
+                        </span>
+                    </div>
+                }
+
+                <!-- Main Branding Info -->
+                <div class="relative z-10 my-2">
+                    <div class="inline-flex bg-black text-primary p-3 border-2 border-black rounded-xl mb-3 shadow-neo">
+                        <svg class="w-8 h-8 stroke-current" fill="none" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0112 20.055a11.952 11.952 0 01-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                        </svg>
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl font-black uppercase tracking-tight leading-none mb-2 font-sans text-black">
+                        @LeftHeading
+                    </h1>
+                    <p class="font-medium text-black/80 text-sm leading-relaxed">
+                        @LeftDescription
+                    </p>
+                </div>
+
+                <!-- Static Preview Widgets -->
+                @if (LeftWidgets is not null)
+                {
+                    <div class="mt-6 relative z-10 space-y-3">
+                        @LeftWidgets
+                    </div>
+                }
+            </section>
+
+            <!-- RIGHT PANEL: Auth Form (7 cols) -->
+            <section class="lg:col-span-7 p-6 sm:p-10 md:p-12 flex flex-col justify-center bg-card">
+                @ChildContent
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer Information + Sticker Attribution -->
+    <footer class="w-full max-w-6xl mx-auto mt-6 flex flex-col sm:flex-row justify-between items-center text-xs font-mono font-bold text-muted-foreground gap-2 relative z-10">
+        <div>
+            CHRONON ATTENDANCE TRACKER
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+            <span>Stickers by</span>
+            <a href="https://stickitupx.vercel.app/"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="text-foreground underline hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-0.5">
+                Samiran De (Stick It Up)
+            </a>
+        </div>
+    </footer>
+</div>
+
+@code {
+    [Parameter]
+    public bool ShowTopBadges { get; set; } = true;
+
+    [Parameter]
+    public string SecondaryBadge { get; set; } = "2026";
+
+    [Parameter]
+    public string TransitionDirection { get; set; } = "forward";
+
+    [Parameter, EditorRequired]
+    public RenderFragment LeftHeading { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string LeftDescription { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? LeftWidgets { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    private string TransitionClass =>
+        string.Equals(TransitionDirection, "backward", StringComparison.OrdinalIgnoreCase)
+            ? "auth-transition-backward"
+            : "auth-transition-forward";
+}

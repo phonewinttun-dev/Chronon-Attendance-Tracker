@@ -55,12 +55,12 @@ else
                         <label class="text-xs font-bold text-foreground font-mono uppercase tracking-wider">Schedule Scope</label>
                         <div class="inline-flex p-0.5 bg-muted rounded-lg border-2 border-border shadow-neo-sm" role="radiogroup" aria-label="Schedule scope">
                             <button type="button"
-                                    class="px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(!sch.IsCustomRange ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground")"
+                                    class="px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(!sch.IsCustomRange ? "bg-card text-foreground shadow-neo-sm border border-border" : "text-muted-foreground hover:text-foreground")"
                                     @onclick="() => OnToggleScope.InvokeAsync((sch, false))">
                                 Full Semester
                             </button>
                             <button type="button"
-                                    class="px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(sch.IsCustomRange ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground")"
+                                    class="px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(sch.IsCustomRange ? "bg-card text-foreground shadow-neo-sm border border-border" : "text-muted-foreground hover:text-foreground")"
                                     @onclick="() => OnToggleScope.InvokeAsync((sch, true))">
                                 Custom Date Range
                             </button>

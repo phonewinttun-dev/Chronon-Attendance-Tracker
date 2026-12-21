@@ -1,0 +1,88 @@
+@* Interactive sticker overlay using black-cat and spiral stickers from Stick It Up by Samiran De (MIT License, https://stickitupx.vercel.app/) *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div @ref="_stageRef"
+     class="pointer-events-none fixed inset-0 overflow-hidden z-20 hidden sm:block"
+     aria-hidden="false">
+    <div class="sticker-parallax-layer relative w-full h-full">
+        <!-- Black Cat Sticker (Top-Left floating) -->
+        <button type="button"
+                data-sticker-draggable
+                data-base-rotate="-8"
+                title="Drag or click to spin (Stick It Up by Samiran De)"
+                aria-label="Interactive black cat sticker. Drag to move or press Enter to spin."
+                class="sticker-item sticker-pop-in pointer-events-auto absolute top-24 left-[3%] lg:left-[5%] xl:left-[7%] bg-transparent border-0 p-0 focus:outline-none"
+                style="width: clamp(64px, 7.2vw, 106px);">
+            <div class="sticker-float-inner">
+                <img src="stickers/black-cat.svg"
+                     alt=""
+                     draggable="false"
+                     class="w-full h-auto block pointer-events-none select-none" />
+            </div>
+        </button>
+
+        <!-- Spiral Sticker (Bottom-Right floating) -->
+        <button type="button"
+                data-sticker-draggable
+                data-base-rotate="12"
+                title="Drag or click to spin (Stick It Up by Samiran De)"
+                aria-label="Interactive spiral sticker. Drag to move or press Enter to spin."
+                class="sticker-item sticker-pop-in pointer-events-auto absolute bottom-20 right-[3%] lg:right-[5%] xl:right-[7%] bg-transparent border-0 p-0 focus:outline-none"
+                style="width: clamp(62px, 6.8vw, 100px); animation-delay: 140ms;">
+            <div class="sticker-float-inner sticker-float-delayed">
+                <img src="stickers/spiral.svg"
+                     alt=""
+                     draggable="false"
+                     class="w-full h-auto block pointer-events-none select-none" />
+            </div>
+        </button>
+    </div>
+</div>
+
+@code {
+    private ElementReference _stageRef;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _stageHandle;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Auth/AuthStickerLayer.razor.js");
+            _stageHandle = await _module.InvokeAsync<IJSObjectReference>("initStickerStage", _stageRef);
+        }
+        catch (JSException)
+        {
+            // Graceful degradation if JS interop fails
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_stageHandle is not null)
+            {
+                await _stageHandle.InvokeVoidAsync("dispose");
+                await _stageHandle.DisposeAsync();
+            }
+
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+}

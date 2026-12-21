@@ -12,7 +12,7 @@
     <!-- Combobox Trigger Button -->
     <button type="button"
             id="@ButtonId"
-            class="w-full @GetTriggerSizeClass() bg-card border-2 border-border dark:border-zinc-700 rounded-lg shadow-neo-sm hover:border-black dark:hover:border-zinc-500 hover:shadow-neo text-foreground font-mono font-bold flex items-center justify-between text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:shadow-neo @(_isOpen ? "ring-2 ring-primary shadow-neo border-black dark:border-primary" : "") @(Disabled ? "opacity-50 cursor-not-allowed bg-muted/40 shadow-none" : "")"
+            class="w-full @GetTriggerSizeClass() bg-card border-2 border-border border-border rounded-lg shadow-neo-sm hover:border-black dark:hover:border-zinc-500 hover:shadow-neo text-foreground font-mono font-bold flex items-center justify-between text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:shadow-neo @(_isOpen ? "ring-2 ring-primary shadow-neo border-black dark:border-primary" : "") @(Disabled ? "opacity-50 cursor-not-allowed bg-muted/40 shadow-none" : "")"
             role="combobox"
             aria-haspopup="listbox"
             aria-expanded="@_isOpen"
@@ -67,7 +67,7 @@
              role="listbox"
              aria-label="@(AriaLabel ?? Placeholder ?? "Options")"
              tabindex="-1"
-             class="absolute z-50 mt-1.5 @(AlignRight ? "right-0" : "left-0") w-full min-w-[200px] bg-card text-card-foreground border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo-lg overflow-hidden py-1 max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-100"
+             class="absolute z-50 mt-1.5 @(AlignRight ? "right-0" : "left-0") w-full min-w-[200px] bg-card text-card-foreground border-2 border-border rounded-xl shadow-neo-lg overflow-hidden py-1 max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-100"
              @onclick:stopPropagation="true">
 
             @if (EnableSearch)

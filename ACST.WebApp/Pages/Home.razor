@@ -36,7 +36,7 @@ else if (_isError)
     @RenderDashboardSkeletons
 
     <div class="neo-scrim flex items-center justify-center z-50">
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-2xl p-8 max-w-sm w-full shadow-neo-xl text-center animate-in zoom-in duration-200">
+        <div class="bg-card border-2 border-border rounded-2xl p-8 max-w-sm w-full shadow-neo-xl text-center animate-in zoom-in duration-200">
             <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-xl bg-destructive text-black border-2 border-black shadow-neo-sm mb-4">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -56,7 +56,7 @@ else if (_semesters == null || !_semesters.Any())
     <div class="flex justify-between items-center mb-8">
         <h1 class="text-2xl font-black tracking-tight text-foreground font-sans">Dashboard</h1>
     </div>
-    <div class="border-2 border-black dark:border-zinc-700 p-8 rounded-2xl text-center max-w-md mx-auto my-12 bg-card shadow-neo">
+    <div class="border-2 border-border p-8 rounded-2xl text-center max-w-md mx-auto my-12 bg-card shadow-neo">
         <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-xl bg-primary text-black border-2 border-black shadow-neo-sm mb-4">
             <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -133,7 +133,7 @@ else
                                    OnSelectModule="() => _chartTab = ChartPeriodTab.Module" />
 
         <!-- Daily, Weekly, Monthly Tabs -->
-        <div id="attendance-breakdown" class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo-lg overflow-hidden mb-8">
+        <div id="attendance-breakdown" class="bg-card border-2 border-border rounded-xl shadow-neo-lg overflow-hidden mb-8">
             <div class="border-b-2 border-border bg-muted/40 flex flex-col md:flex-row md:items-center justify-between p-3 gap-3">
                 <div class="flex flex-wrap gap-1.5 font-mono">
                     <button class="px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer @(_activeTab == Tab.Daily ? "bg-primary text-black border-2 border-black shadow-neo-sm font-black" : "border-2 border-transparent text-muted-foreground hover:bg-accent hover:text-black hover:border-black")"
@@ -245,7 +245,7 @@ else
                         {
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse text-xs font-mono">
-                                    <thead class="bg-muted/40 border-b-2 border-black dark:border-zinc-700">
+                                    <thead class="bg-muted/40 border-b-2 border-border">
                                         <tr>
                                             <th class="px-4 py-3 font-bold uppercase tracking-wider text-foreground">Day of Week</th>
                                             <th class="px-4 py-3 font-bold uppercase tracking-wider text-center text-foreground">Total</th>
@@ -260,7 +260,7 @@ else
                                     <tbody class="divide-y-2 divide-border/60">
                                         @foreach (var day in _summary.DailyAttendance)
                                         {
-                                            <tr class="hover:bg-primary/10 transition-colors cursor-pointer" @onclick="() => NavigateToDaily(day.DayOfWeek)">
+                                            <tr class="hover:bg-primary/10 transition-colors cursor-pointer" tabindex="0" role="button" @onclick="() => NavigateToDaily(day.DayOfWeek)" @onkeydown="(e) => HandleKeyActivate(e, () => NavigateToDaily(day.DayOfWeek))">
                                                 <td class="px-4 py-3.5 font-sans text-sm font-bold text-foreground">@day.DayOfWeek</td>
                                                 <td class="px-4 py-3.5 text-center font-bold text-foreground">@day.TotalSessions</td>
                                                 <td class="px-4 py-3.5 text-center text-primary font-black">@day.Present</td>
@@ -284,7 +284,7 @@ else
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                 @foreach (var day in _summary.DailyAttendance)
                                 {
-                                    <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl p-5 flex flex-col justify-between hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo transition-all shadow-neo-sm cursor-pointer" @onclick="() => NavigateToDaily(day.DayOfWeek)">
+                                    <div class="bg-card border-2 border-border rounded-xl p-5 flex flex-col justify-between hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo transition-all shadow-neo-sm cursor-pointer" tabindex="0" role="button" @onclick="() => NavigateToDaily(day.DayOfWeek)" @onkeydown="(e) => HandleKeyActivate(e, () => NavigateToDaily(day.DayOfWeek))">
                                         <div class="flex items-center justify-between mb-3">
                                             <h3 class="text-sm font-black text-foreground font-sans">@day.DayOfWeek</h3>
                                             <span class="px-2.5 py-0.5 rounded-md text-[11px] font-black font-mono border-2 @GetBadgeBorderAndBg(day.AttendanceRate)">
@@ -310,7 +310,7 @@ else
                         {
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse text-xs font-mono">
-                                    <thead class="bg-muted/40 border-b-2 border-black dark:border-zinc-700">
+                                    <thead class="bg-muted/40 border-b-2 border-border">
                                         <tr>
                                             <th class="px-4 py-3 font-bold uppercase tracking-wider text-foreground">Week</th>
                                             <th class="px-4 py-3 font-bold uppercase tracking-wider text-foreground">Date Range</th>
@@ -326,7 +326,7 @@ else
                                     <tbody class="divide-y-2 divide-border/60">
                                         @foreach (var week in _summary.WeeklyAttendance.Skip((_weeklyPageNumber - 1) * _weeklyPageSize).Take(_weeklyPageSize))
                                         {
-                                            <tr class="hover:bg-primary/10 transition-colors cursor-pointer" @onclick="() => NavigateToWeekly(week.WeekStartDate, week.WeekEndDate)">
+                                            <tr class="hover:bg-primary/10 transition-colors cursor-pointer" tabindex="0" role="button" @onclick="() => NavigateToWeekly(week.WeekStartDate, week.WeekEndDate)" @onkeydown="(e) => HandleKeyActivate(e, () => NavigateToWeekly(week.WeekStartDate, week.WeekEndDate))">
                                                 <td class="px-4 py-3.5 font-sans text-sm font-bold text-foreground">Week @week.WeekNumber</td>
                                                 <td class="px-4 py-3.5 font-mono text-xs text-muted-foreground font-bold">@week.WeekStartDate.ToString("dd-MM-yyyy") ~ @week.WeekEndDate.ToString("dd-MM-yyyy")</td>
                                                 <td class="px-4 py-3.5 text-center font-bold text-foreground">@week.TotalSessions</td>
@@ -351,7 +351,7 @@ else
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                 @foreach (var week in _summary.WeeklyAttendance.Skip((_weeklyPageNumber - 1) * _weeklyPageSize).Take(_weeklyPageSize))
                                 {
-                                    <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl p-5 flex flex-col justify-between hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo transition-all shadow-neo-sm cursor-pointer" @onclick="() => NavigateToWeekly(week.WeekStartDate, week.WeekEndDate)">
+                                    <div class="bg-card border-2 border-border rounded-xl p-5 flex flex-col justify-between hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo transition-all shadow-neo-sm cursor-pointer" tabindex="0" role="button" @onclick="() => NavigateToWeekly(week.WeekStartDate, week.WeekEndDate)" @onkeydown="(e) => HandleKeyActivate(e, () => NavigateToWeekly(week.WeekStartDate, week.WeekEndDate))">
                                         <div class="flex items-start justify-between mb-3">
                                             <div>
                                                 <h3 class="text-sm font-black text-foreground font-sans">Week @week.WeekNumber</h3>
@@ -387,7 +387,7 @@ else
                         {
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse text-xs font-mono">
-                                    <thead class="bg-muted/40 border-b-2 border-black dark:border-zinc-700">
+                                    <thead class="bg-muted/40 border-b-2 border-border">
                                         <tr>
                                             <th class="px-4 py-3 font-bold uppercase tracking-wider text-foreground">Month</th>
                                             <th class="px-4 py-3 font-bold uppercase tracking-wider text-center text-foreground">Total</th>
@@ -402,7 +402,7 @@ else
                                     <tbody class="divide-y-2 divide-border/60">
                                         @foreach (var month in _summary.MonthlyAttendance)
                                         {
-                                            <tr class="hover:bg-primary/10 transition-colors cursor-pointer" @onclick="() => NavigateToMonthly(month.Year, month.Month)">
+                                            <tr class="hover:bg-primary/10 transition-colors cursor-pointer" tabindex="0" role="button" @onclick="() => NavigateToMonthly(month.Year, month.Month)" @onkeydown="(e) => HandleKeyActivate(e, () => NavigateToMonthly(month.Year, month.Month))">
                                                 <td class="px-4 py-3.5 font-sans text-sm font-bold text-foreground">@month.MonthName</td>
                                                 <td class="px-4 py-3.5 text-center font-bold text-foreground">@month.TotalSessions</td>
                                                 <td class="px-4 py-3.5 text-center text-primary font-black">@month.Present</td>
@@ -426,7 +426,7 @@ else
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                 @foreach (var month in _summary.MonthlyAttendance)
                                 {
-                                    <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl p-5 flex flex-col justify-between hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo transition-all shadow-neo-sm cursor-pointer" @onclick="() => NavigateToMonthly(month.Year, month.Month)">
+                                    <div class="bg-card border-2 border-border rounded-xl p-5 flex flex-col justify-between hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo transition-all shadow-neo-sm cursor-pointer" tabindex="0" role="button" @onclick="() => NavigateToMonthly(month.Year, month.Month)" @onkeydown="(e) => HandleKeyActivate(e, () => NavigateToMonthly(month.Year, month.Month))">
                                         <div class="flex items-center justify-between mb-3">
                                             <h3 class="text-sm font-black text-foreground font-sans">@month.MonthName</h3>
                                             <span class="px-2.5 py-0.5 rounded-md text-[11px] font-black font-mono border-2 @GetBadgeBorderAndBg(month.AttendanceRate)">
@@ -452,7 +452,7 @@ else
                         {
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse text-xs font-mono">
-                                    <thead class="bg-muted/40 border-b-2 border-black dark:border-zinc-700">
+                                    <thead class="bg-muted/40 border-b-2 border-border">
                                         <tr>
                                             <th class="px-4 py-3 font-bold uppercase tracking-wider text-foreground">Module</th>
                                             <th class="px-4 py-3 font-bold uppercase tracking-wider text-center text-foreground">Total Sessions</th>
@@ -467,7 +467,7 @@ else
                                     <tbody class="divide-y-2 divide-border/60">
                                         @foreach (var mod in _summary.ModuleAttendance)
                                         {
-                                            <tr class="hover:bg-primary/10 transition-colors cursor-pointer" @onclick="() => NavigateToModule(mod.ModuleId)">
+                                            <tr class="hover:bg-primary/10 transition-colors cursor-pointer" tabindex="0" role="button" @onclick="() => NavigateToModule(mod.ModuleId)" @onkeydown="(e) => HandleKeyActivate(e, () => NavigateToModule(mod.ModuleId))">
                                                 <td class="px-4 py-3.5 font-sans text-sm font-black text-foreground hover:underline">@mod.ModuleName</td>
                                                 <td class="px-4 py-3.5 text-center font-bold text-foreground">@mod.TotalSessions</td>
                                                 <td class="px-4 py-3.5 text-center text-primary font-black">@mod.TotalPresent</td>
@@ -491,7 +491,7 @@ else
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                 @foreach (var mod in _summary.ModuleAttendance)
                                 {
-                                    <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl p-5 flex flex-col justify-between hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo transition-all shadow-neo-sm cursor-pointer" @onclick="() => NavigateToModule(mod.ModuleId)">
+                                    <div class="bg-card border-2 border-border rounded-xl p-5 flex flex-col justify-between hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo transition-all shadow-neo-sm cursor-pointer" tabindex="0" role="button" @onclick="() => NavigateToModule(mod.ModuleId)" @onkeydown="(e) => HandleKeyActivate(e, () => NavigateToModule(mod.ModuleId))">
                                         <div class="flex items-start justify-between mb-3">
                                             <div>
                                                 <h3 class="text-sm font-black text-foreground hover:underline font-sans">@mod.ModuleName</h3>
@@ -795,14 +795,14 @@ else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             @for (int i = 0; i < 4; i++)
             {
-                <div class="bg-card border border-border p-6 rounded-lg shadow-sm animate-pulse">
+                <div class="bg-card border-2 border-border p-6 rounded-xl shadow-neo animate-pulse">
                     <div class="h-4 bg-muted rounded w-24 mb-3"></div>
                     <div class="h-8 bg-muted rounded w-12 text-transparent">0</div>
                 </div>
             }
         </div>
 
-        <div class="bg-card border border-border rounded-lg shadow-sm p-6 mb-8 animate-pulse">
+        <div class="bg-card border-2 border-border rounded-xl shadow-neo p-6 mb-8 animate-pulse">
             <div class="h-5 bg-muted rounded w-36 mb-4"></div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div class="space-y-3">
@@ -822,7 +822,7 @@ else
             </div>
         </div>
 
-        <div class="bg-card border border-border rounded-lg shadow-sm overflow-hidden mb-8 animate-pulse">
+        <div class="bg-card border-2 border-border rounded-xl shadow-neo overflow-hidden mb-8 animate-pulse">
             <div class="border-b border-border bg-accent/20 flex p-1 gap-1">
                 <div class="px-3 py-1.5 h-7 bg-muted rounded-md w-24"></div>
                 <div class="px-3 py-1.5 h-7 bg-muted rounded-md w-24"></div>
@@ -978,6 +978,14 @@ else
         if (_chartTab == ChartPeriodTab.Monthly)
             return $"{_summary?.MonthlyAttendance?.Count ?? 0} Months Tracked";
         return $"{_summary?.ModuleAttendance?.Count ?? 0} Active Modules";
+    }
+
+    private static void HandleKeyActivate(KeyboardEventArgs e, Action action)
+    {
+        if (e.Key is "Enter" or " ")
+        {
+            action();
+        }
     }
 
     public void Dispose()

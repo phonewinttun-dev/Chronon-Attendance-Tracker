@@ -19,6 +19,16 @@ public sealed class RegisterHandler : IRequestHandler<RegisterRequest, Result<Re
 
     public async ValueTask<Result<RegisterResponse>> Handle(RegisterRequest request, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
+        {
+            return Result<RegisterResponse>.Failure("Password must be at least 6 characters.");
+        }
+
+        if (!string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
+        {
+            return Result<RegisterResponse>.Failure("Passwords do not match.");
+        }
+
         var normalizedEmail = OtpService.NormalizeEmail(request.Email);
         var now = DateTime.UtcNow;
 

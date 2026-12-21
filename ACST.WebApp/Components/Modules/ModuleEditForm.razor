@@ -1,4 +1,4 @@
-<div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo mb-8 font-mono">
+<div class="bg-card border-2 border-border p-6 rounded-xl shadow-neo mb-8 font-mono">
     <div class="flex justify-between items-center mb-4">
         <div class="flex items-center gap-2">
             <button type="button" class="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-all focus:outline-none cursor-pointer" @onclick="OnCancel" title="Back to Modules">
@@ -50,9 +50,11 @@
                                   OnToggleScope="OnToggleScope" />
         </div>
 
-        <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" disabled="@IsSubmitting">
-            @(IsSubmitting ? "Saving..." : "Save Changes")
-        </button>
+        <div class="flex items-center justify-end gap-3">
+            <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" disabled="@IsSubmitting">
+                @(IsSubmitting ? "Saving..." : "Save Changes")
+            </button>
+        </div>
     </EditForm>
 </div>
 

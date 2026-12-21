@@ -47,18 +47,29 @@ else
             </div>
             @if (!string.IsNullOrEmpty(_searchTerm))
             {
-                <button class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground text-sm font-black focus:outline-none cursor-pointer" @onclick="() => _searchTerm = string.Empty" title="Clear search" aria-label="Clear search">×</button>
+                <button class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground text-sm font-black focus:outline-none cursor-pointer" @onclick="() => _searchTerm = string.Empty" title="Clear search" aria-label="Clear search">Ã—</button>
             }
         </div>
     </div>
 
     <!-- Users Table Card -->
-    <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo-lg overflow-hidden font-mono">
+    <div class="bg-card border-2 border-border rounded-xl shadow-neo-lg overflow-hidden font-mono">
         @if (_isLoading)
         {
             <div class="py-16 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
                 <div class="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
                 Loading user accounts...
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(_errorMessage))
+        {
+            <div class="py-12 px-6 text-center space-y-4">
+                <div class="text-xs text-destructive font-bold" role="alert">@_errorMessage</div>
+                <button type="button"
+                        class="neo-btn bg-card text-foreground border-2 border-border px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer"
+                        @onclick="LoadUsers">
+                    Retry
+                </button>
             </div>
         }
         else
@@ -74,7 +85,7 @@ else
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
-                            <tr class="bg-muted/40 border-b-2 border-black dark:border-zinc-700 text-foreground font-bold uppercase tracking-wider text-[11px]">
+                            <tr class="bg-muted/40 border-b-2 border-border text-foreground font-bold uppercase tracking-wider text-[11px]">
                                 <th class="py-3.5 px-4">Full Name</th>
                                 <th class="py-3.5 px-4">Email Address</th>
                                 <th class="py-3.5 px-4">Mobile</th>
@@ -89,7 +100,7 @@ else
                                 <tr class="hover:bg-primary/10 transition-colors">
                                     <td class="py-3.5 px-4 font-sans font-bold text-foreground">@user.FullName</td>
                                     <td class="py-3.5 px-4 text-muted-foreground font-bold">@user.Email</td>
-                                    <td class="py-3.5 px-4 text-muted-foreground font-bold">@(user.MobileNum ?? "—")</td>
+                                    <td class="py-3.5 px-4 text-muted-foreground font-bold">@(user.MobileNum ?? "â€”")</td>
                                     <td class="py-3.5 px-4">
                                         @if (user.RoleName?.Equals("Admin", StringComparison.OrdinalIgnoreCase) == true)
                                         {
@@ -105,7 +116,7 @@ else
                                         }
                                     </td>
                                     <td class="py-3.5 px-4 text-muted-foreground font-bold">
-                                        @(user.CreatedAt.HasValue ? user.CreatedAt.Value.ToLocalTime().ToString("MMM dd, yyyy") : "—")
+                                        @(user.CreatedAt.HasValue ? user.CreatedAt.Value.ToLocalTime().ToString("MMM dd, yyyy") : "â€”")
                                     </td>
                                     <td class="py-3.5 px-4">
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-mono font-black bg-primary text-black border-2 border-black shadow-neo-sm rounded-md">
@@ -126,25 +137,54 @@ else
 @code {
     private List<UserAccountDto>? _users;
     private bool _isLoading = true;
+    private bool _isFetching;
+    private string? _errorMessage;
     private string _searchTerm = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
-        AuthState.OnChange += StateHasChanged;
+        AuthState.OnChange += OnAuthStateChanged;
+        await AuthState.InitializeAsync();
         if (AuthState.IsAdmin)
         {
             await LoadUsers();
         }
+        else
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OnAuthStateChanged()
+    {
+        if (AuthState.IsAdmin && _users is null && !_isFetching)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadUsers();
+                StateHasChanged();
+            });
+            return;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
     }
 
     public void Dispose()
     {
-        AuthState.OnChange -= StateHasChanged;
+        AuthState.OnChange -= OnAuthStateChanged;
     }
 
     private async Task LoadUsers()
     {
+        if (_isFetching)
+        {
+            return;
+        }
+
+        _isFetching = true;
         _isLoading = true;
+        _errorMessage = null;
         try
         {
             var res = await Http.GetFromJsonAsync<ApiResult<List<UserAccountDto>>>("api/Auth/users");
@@ -152,13 +192,19 @@ else
             {
                 _users = res.Data;
             }
+            else
+            {
+                _errorMessage = res?.Message ?? "Failed to load user accounts.";
+            }
         }
         catch (Exception ex)
         {
-            await Toast.Error(ex.GetFriendlyErrorMessage("Failed to load user accounts."));
+            _errorMessage = ex.GetFriendlyErrorMessage("Failed to load user accounts.");
+            await Toast.Error(_errorMessage);
         }
         finally
         {
+            _isFetching = false;
             _isLoading = false;
         }
     }
