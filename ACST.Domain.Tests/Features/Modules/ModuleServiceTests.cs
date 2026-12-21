@@ -33,7 +33,7 @@ public class ModuleServiceTests
             
         _context = new AppDbContext(options);
         _calendarSpy = new TestGoogleCalendarService();
-        var classSessionService = new ClassSessionService(_context, _calendarSpy);
+        var classSessionService = new ClassSessionService(_context, _calendarSpy, NullLogger<ClassSessionService>.Instance);
         _service = new ModuleService(_context, _calendarSpy, classSessionService);
     }
 

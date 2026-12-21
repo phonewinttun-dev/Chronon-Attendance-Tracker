@@ -5,6 +5,8 @@ using ACST.Database.ApplicationDbContextModels.Models;
 using ACST.Domain.DTOs.ClassSession;
 using ACST.Domain.Features.ClassSessions;
 using ACST.Domain.Features.GoogleCalendar;
+using ACST.Shared;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -27,7 +29,14 @@ public class ClassSessionServiceTests
         
         // Use real mock or dummy
         _googleCalendarMock = new DisabledGoogleCalendarService(new NullLogger<DisabledGoogleCalendarService>());
-        _service = new ClassSessionService(_context, _googleCalendarMock);
+        var httpContext = new DefaultHttpContext();
+        httpContext.Items[CurrentUserContext.ContextItemKey] = new CurrentUserContext
+        {
+            UserId = 1,
+            Role = "Admin"
+        };
+        var httpContextAccessor = new HttpContextAccessor { HttpContext = httpContext };
+        _service = new ClassSessionService(_context, _googleCalendarMock, NullLogger<ClassSessionService>.Instance, httpContextAccessor: httpContextAccessor);
     }
 
 
@@ -613,5 +622,66 @@ public class ClassSessionServiceTests
 
         // All 5 Wednesdays in Sept 2026 (2, 9, 16, 23, 30)
         Assert.Equal(5, sessions.Count);
+    }
+
+    [Fact]
+    [Trait("Category", "security")]
+    [Trait("Category", "negative")]
+    public async Task GetSessionsAsync_WithoutUserContext_ShouldFailClosedWithEmptyResult()
+    {
+        // Arrange
+        var semester = new TblSemester { Name = "Fall 2026", StartDate = new DateOnly(2026, 9, 1), EndDate = new DateOnly(2026, 9, 30) };
+        var module = new TblModule { Name = "Math", ModuleCode = "M-101", Semester = semester };
+        _context.TblSemesters.Add(semester);
+        _context.TblModules.Add(module);
+        await _context.SaveChangesAsync();
+
+        _context.TblSessions.Add(new TblSession
+        {
+            ModuleId = module.Id,
+            SemesterId = semester.Id,
+            RecurringScheduleId = 1,
+            SessionDate = new DateOnly(2026, 9, 2),
+            StartDatetime = DateTime.UtcNow,
+            EndDatetime = DateTime.UtcNow.AddHours(1),
+            Status = "Not Marked",
+            UserId = 1
+        });
+        await _context.SaveChangesAsync();
+
+        var anonymousService = new ClassSessionService(_context, _googleCalendarMock, NullLogger<ClassSessionService>.Instance);
+
+        // Act
+        var result = await anonymousService.GetSessionsAsync(new GetClassSessionsRequest());
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Data!.Data);
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    public async Task UpdateSessionStatusAsync_WhenRequestIsNull_ShouldReturnValidationError()
+    {
+        // Arrange
+        // Act
+        var result = await _service.UpdateSessionStatusAsync(1, null!);
+
+        // Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.Validation, result.ErrorType);
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    public async Task GetSessionByIdAsync_WhenMissing_ShouldReturnNotFoundError()
+    {
+        // Arrange
+        // Act
+        var result = await _service.GetSessionByIdAsync(999999);
+
+        // Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorType.NotFound, result.ErrorType);
     }
 }
