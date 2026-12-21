@@ -23,7 +23,7 @@
 
 @if (_showFetchPanel)
 {
-    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo mb-8 font-mono">
+    <div class="bg-card border-2 border-border p-6 rounded-xl shadow-neo mb-8 font-mono">
         <h2 class="text-base font-black mb-4 text-foreground tracking-tight font-sans">Fetch Holidays from Google Calendar</h2>
 
         <EditForm Model="@this" OnValidSubmit="FetchGoogleHolidays">
@@ -46,25 +46,25 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-3">
-                <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer disabled:opacity-50" disabled="@_isFetching">
-                    @(_isFetching ? "Fetching..." : "Fetch & Save")
-                </button>
+            <div class="flex items-center justify-end gap-3">
                 <button type="button" class="neo-btn bg-card text-foreground border-2 border-border px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer" @onclick="ToggleFetchPanel" disabled="@_isFetching">
                     Cancel
+                </button>
+                <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer disabled:opacity-50" disabled="@_isFetching">
+                    @(_isFetching ? "Fetching..." : "Fetch & Save")
                 </button>
             </div>
         </EditForm>
     </div>
 }
 
-<div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo-lg overflow-hidden font-mono">
+<div class="bg-card border-2 border-border rounded-xl shadow-neo-lg overflow-hidden font-mono">
     @if (_isLoading)
     {
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs animate-pulse">
                 <thead>
-                    <tr class="border-b-2 border-black dark:border-zinc-700 bg-muted/40">
+                    <tr class="border-b-2 border-border bg-muted/40">
                         <th class="px-6 py-3.5 font-bold uppercase tracking-wider text-foreground">Name</th>
                         <th class="px-6 py-3.5 font-bold uppercase tracking-wider text-foreground">Date</th>
                         @if (AuthState.IsAdmin)
@@ -98,7 +98,7 @@
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
                 <thead>
-                    <tr class="border-b-2 border-black dark:border-zinc-700 bg-muted/40">
+                    <tr class="border-b-2 border-border bg-muted/40">
                         <th class="px-6 py-3.5 font-bold uppercase tracking-wider text-foreground">Name</th>
                         <th class="px-6 py-3.5 font-bold uppercase tracking-wider text-foreground">Date</th>
                         @if (AuthState.IsAdmin)
@@ -124,7 +124,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="border-t-2 border-black dark:border-zinc-700 bg-card">
+        <div class="border-t-2 border-border bg-card">
             <PaginationControl PageNumber="@_pageNumber" TotalPages="@_totalPages" PageChanged="OnPageChanged" />
         </div>
     }
@@ -133,7 +133,7 @@
 @if (_showErrorDialog)
 {
     <div class="neo-scrim flex items-center justify-center z-[100] animate-in fade-in duration-200">
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-2xl p-6 max-w-sm w-full shadow-neo-xl text-center animate-in zoom-in duration-200 font-mono">
+        <div class="bg-card border-2 border-border rounded-2xl p-6 max-w-sm w-full shadow-neo-xl text-center animate-in zoom-in duration-200 font-mono">
             <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-xl bg-destructive/20 text-destructive border-2 border-black shadow-neo-sm mb-4">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />

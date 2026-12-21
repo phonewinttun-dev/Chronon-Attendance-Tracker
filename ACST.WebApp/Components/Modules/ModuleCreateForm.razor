@@ -1,4 +1,4 @@
-<div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo mb-8 font-mono">
+<div class="bg-card border-2 border-border p-6 rounded-xl shadow-neo mb-8 font-mono">
     <h2 class="text-base font-black mb-4 text-foreground tracking-tight font-sans">Create New Module</h2>
 
     <EditForm Model="@Model" OnValidSubmit="OnCreate">
@@ -19,8 +19,8 @@
             </div>
             <div>
                 <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Semester</label>
-                <CustomSelect TValue="string" Value="SemesterIdStr" ValueChanged="SemesterIdStrChanged" Placeholder="Select Semester (Optional)...">
-                    <CustomSelectOption TValue="string" Value='""' Text="Select Semester (Optional)..." />
+                <CustomSelect TValue="string" Value="SemesterIdStr" ValueChanged="SemesterIdStrChanged" Placeholder="Optional" Class="min-h-[38px]">
+                    <CustomSelectOption TValue="string" Value='""' Text="Optional" />
                     @if (Semesters is not null)
                     {
                         @foreach (var sem in Semesters)
@@ -42,16 +42,16 @@
                                   OnToggleScope="OnToggleScope" />
         </div>
 
-        <div class="flex items-center gap-3">
-            <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" disabled="@IsSubmitting">
-                @(IsSubmitting ? "Creating..." : "Create Module")
-            </button>
+        <div class="flex items-center justify-end gap-3">
             @if (Schedules.Any())
             {
-                <button type="button" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" @onclick="OnGenerateSessions" disabled="@IsSubmitting">
+                <button type="button" class="neo-btn-secondary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" @onclick="OnGenerateSessions" disabled="@IsSubmitting">
                     Generate Sessions
                 </button>
             }
+            <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" disabled="@IsSubmitting">
+                @(IsSubmitting ? "Creating..." : "Create Module")
+            </button>
         </div>
     </EditForm>
 </div>
