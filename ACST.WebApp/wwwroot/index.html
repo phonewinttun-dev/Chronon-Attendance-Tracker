@@ -67,6 +67,7 @@
         };
 
         window.themeInterop = {
+            _listeners: new Map(),
             getTheme: function() {
                 return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
             },
@@ -81,6 +82,7 @@
                 try {
                     localStorage.setItem('chronon_theme', newTheme);
                 } catch (e) {}
+                this._notify();
                 return newTheme;
             },
             getNightLight: function() {
@@ -97,7 +99,25 @@
                 try {
                     localStorage.setItem('chronon_night_light', newState.toString());
                 } catch (e) {}
+                this._notify();
                 return newState;
+            },
+            subscribe: function(dotNetRef) {
+                const handler = () => {
+                    dotNetRef.invokeMethodAsync('OnThemeChanged', this.getTheme(), this.getNightLight());
+                };
+                this._listeners.set(dotNetRef, handler);
+                window.addEventListener('chronon-theme-changed', handler);
+            },
+            unsubscribe: function(dotNetRef) {
+                const handler = this._listeners.get(dotNetRef);
+                if (handler) {
+                    window.removeEventListener('chronon-theme-changed', handler);
+                    this._listeners.delete(dotNetRef);
+                }
+            },
+            _notify: function() {
+                window.dispatchEvent(new CustomEvent('chronon-theme-changed'));
             }
         };
     </script>

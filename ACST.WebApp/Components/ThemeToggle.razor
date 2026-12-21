@@ -1,3 +1,4 @@
+@implements IAsyncDisposable
 @inject IJSRuntime JS
 
 <div class="inline-flex items-center gap-1.5" role="group" aria-label="Theme and Display Settings">
@@ -48,6 +49,7 @@
     private bool _isDark = true;
     private bool _isNightLight = false;
     private bool _isInitialized = false;
+    private DotNetObjectReference<ThemeToggle>? _dotNetRef;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -60,12 +62,40 @@
                 _isDark = string.Equals(theme, "dark", StringComparison.OrdinalIgnoreCase);
 
                 _isNightLight = await JS.InvokeAsync<bool>("themeInterop.getNightLight");
+                _dotNetRef = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("themeInterop.subscribe", _dotNetRef);
                 StateHasChanged();
             }
             catch
             {
                 // Fallback safe default
             }
+        }
+    }
+
+    [JSInvokable]
+    public void OnThemeChanged(string theme, bool isNightLight)
+    {
+        _isDark = string.Equals(theme, "dark", StringComparison.OrdinalIgnoreCase);
+        _isNightLight = isNightLight;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dotNetRef is not null)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("themeInterop.unsubscribe", _dotNetRef);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            _dotNetRef.Dispose();
         }
     }
 

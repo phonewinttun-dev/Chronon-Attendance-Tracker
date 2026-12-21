@@ -1,19 +1,19 @@
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all">
+    <div class="bg-card border-2 border-border p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all">
         <h3 class="text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider mb-2">Today's Classes</h3>
         <div class="text-4xl font-black text-foreground font-mono">
             @Summary.TodaySessionsCount
         </div>
     </div>
 
-    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer" @onclick="OnNavigateCalendar">
+    <button type="button" class="text-left w-full bg-card border-2 border-border p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer" @onclick="OnNavigateCalendar">
         <h3 class="text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider mb-2">Upcoming (7 days)</h3>
         <div class="text-4xl font-black text-foreground font-mono">
             @Summary.UpcomingSessionsCount
         </div>
-    </div>
+    </button>
 
-    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer relative overflow-hidden" @onclick="OnSelectModuleTab">
+    <button type="button" class="text-left w-full bg-card border-2 border-border p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer relative overflow-hidden" @onclick="OnSelectModuleTab">
         <h3 class="text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider mb-2">Semester Attendance</h3>
         <div class="text-4xl font-black font-mono @GetHealthColorClass(Summary.SemesterHealthRate)">
             @Summary.SemesterHealthRate%
@@ -21,14 +21,14 @@
         <div class="text-xs text-muted-foreground mt-2 font-mono">
             Total Classes: <span class="font-bold text-foreground">@Summary.TotalSessions</span>
         </div>
-    </div>
+    </button>
 
-    <div class="bg-card border-2 border-black dark:border-zinc-700 p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer relative overflow-hidden" @onclick="OnSelectDailyTab">
+    <button type="button" class="text-left w-full bg-card border-2 border-border p-6 rounded-xl shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all cursor-pointer relative overflow-hidden" @onclick="OnSelectDailyTab">
         <h3 class="text-muted-foreground text-xs font-mono font-bold uppercase tracking-wider mb-2">Today's Attendance</h3>
         <div class="text-4xl font-black font-mono @GetHealthColorClass(Summary.TodayAttendanceRate ?? 0)">
             @(Summary.TodayAttendanceRate ?? 0)%
         </div>
-    </div>
+    </button>
 </div>
 
 @if (Summary.Warnings.Any())
@@ -60,7 +60,7 @@
     private static string GetHealthColorClass(double rate) => rate switch
     {
         >= 75 => "text-primary",
-        >= 60 => "text-amber-500",
+        >= 60 => "text-accent",
         _ => "text-destructive"
     };
 }

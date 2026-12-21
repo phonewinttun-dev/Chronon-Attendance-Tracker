@@ -20,7 +20,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
             </button>
         </div>
-        <button class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer" @onclick="ToggleCreateForm">
+        <button class="@(_showCreateForm ? "neo-btn bg-card text-foreground border-2 border-border shadow-neo-sm hover:bg-muted" : "neo-btn-primary shadow-neo") px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer" @onclick="ToggleCreateForm">
             @(_showCreateForm ? "Cancel" : "New Module")
         </button>
     </div>
@@ -28,7 +28,7 @@
 
 @if (!_showCreateForm && !_showEditForm && _selectedModuleId == 0)
 {
-    <div class="flex flex-wrap items-center gap-3 mb-6 bg-card border-2 border-black dark:border-zinc-700 p-5 rounded-xl shadow-neo font-mono">
+    <div class="flex flex-wrap items-center gap-3 mb-6 bg-card border-2 border-border p-5 rounded-xl shadow-neo font-mono">
         <!-- Search Box -->
         <div class="flex-1 min-w-[240px] flex flex-col gap-1.5">
             <label class="text-xs font-bold text-foreground uppercase tracking-wider font-mono">Search Modules</label>
@@ -129,13 +129,13 @@
 {
     @if (_viewMode == "table")
     {
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo-lg overflow-hidden font-mono">
+        <div class="bg-card border-2 border-border rounded-xl shadow-neo-lg overflow-hidden font-mono">
             @if (_isLoading)
             {
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs animate-pulse">
                         <thead>
-                            <tr class="border-b-2 border-black dark:border-zinc-700 bg-muted/40">
+                            <tr class="border-b-2 border-border bg-muted/40">
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Module</th>
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Teacher</th>
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Semester</th>
@@ -184,7 +184,7 @@
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
-                            <tr class="border-b-2 border-black dark:border-zinc-700 bg-muted/40">
+                            <tr class="border-b-2 border-border bg-muted/40">
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Module</th>
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Teacher</th>
                                 <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Semester</th>
@@ -246,7 +246,7 @@
                                                                 }
                                                             }
                                                         </div>
-                                                        <button class="text-destructive hover:bg-destructive/10 rounded font-black focus:outline-none focus:ring-1 focus:ring-destructive cursor-pointer text-sm leading-none ml-1 p-0.5" @onclick="() => OpenDeleteScheduleConfirm(schedule.Id)" @onclick:stopPropagation aria-label="Delete schedule" title="Delete schedule">×</button>
+                                                        <button class="text-destructive hover:bg-destructive/10 rounded font-black focus:outline-none focus:ring-1 focus:ring-destructive cursor-pointer text-sm leading-none ml-1 p-0.5" @onclick="() => OpenDeleteScheduleConfirm(schedule.Id)" @onclick:stopPropagation aria-label="Delete schedule" title="Delete schedule">Ã—</button>
                                                     </div>
                                                 }
                                             </div>
@@ -287,7 +287,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="border-t-2 border-black dark:border-zinc-700 bg-card">
+                <div class="border-t-2 border-border bg-card">
                     <PaginationControl PageNumber="@_pageNumber" TotalPages="@_totalPages" PageChanged="OnPageChanged" />
                 </div>
             }
@@ -319,14 +319,14 @@
         }
         else if (_modules == null || !_modules.Any())
         {
-            <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo p-8 text-center text-muted-foreground text-xs font-mono font-bold">No modules found. Create one to get started.</div>
+            <div class="bg-card border-2 border-border rounded-xl shadow-neo p-8 text-center text-muted-foreground text-xs font-mono font-bold">No modules found. Create one to get started.</div>
         }
         else
         {
             <div class="flex flex-wrap justify-center gap-5 font-mono">
                 @foreach (var mod in _modules)
                 {
-                    <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl p-5 flex flex-col justify-between shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all w-full md:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-0.85rem)] flex-grow max-w-[400px]">
+                    <div class="bg-card border-2 border-border rounded-xl p-5 flex flex-col justify-between shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all w-full md:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-0.85rem)] flex-grow max-w-[400px]">
                         <div>
                             <div class="flex justify-between items-start mb-3">
                                 <div>
@@ -413,7 +413,7 @@
                                                         }
                                                     }
                                                 </div>
-                                                <button class="text-destructive hover:bg-destructive/10 rounded font-black focus:outline-none focus:ring-1 focus:ring-destructive cursor-pointer text-sm leading-none ml-1 p-0.5" @onclick="() => OpenDeleteScheduleConfirm(schedule.Id)" @onclick:stopPropagation aria-label="Delete schedule" title="Delete schedule">×</button>
+                                                <button class="text-destructive hover:bg-destructive/10 rounded font-black focus:outline-none focus:ring-1 focus:ring-destructive cursor-pointer text-sm leading-none ml-1 p-0.5" @onclick="() => OpenDeleteScheduleConfirm(schedule.Id)" @onclick:stopPropagation aria-label="Delete schedule" title="Delete schedule">Ã—</button>
                                             </div>
                                         }
                                     </div>
@@ -436,7 +436,7 @@
                     </div>
                 }
             </div>
-            <div class="border-2 border-black dark:border-zinc-700 rounded-xl bg-card mt-6 shadow-neo overflow-hidden">
+            <div class="border-2 border-border rounded-xl bg-card mt-6 shadow-neo overflow-hidden">
                 <PaginationControl PageNumber="@_pageNumber" TotalPages="@_totalPages" PageChanged="OnPageChanged" />
             </div>
         }
@@ -507,7 +507,7 @@
 @if (_isDeletingSchedule)
 {
     <div class="neo-scrim flex items-center justify-center z-50 animate-in fade-in duration-200">
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-2xl p-6 max-w-sm w-full shadow-neo-xl flex flex-col items-center justify-center text-center font-mono">
+        <div class="bg-card border-2 border-border rounded-2xl p-6 max-w-sm w-full shadow-neo-xl flex flex-col items-center justify-center text-center font-mono">
             <div class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4"></div>
             <h3 class="text-sm font-black text-foreground font-sans">Deleting Timetable...</h3>
             <p class="text-xs text-muted-foreground mt-1 text-center font-mono">Please wait while the timetable and associated sessions are deleted.</p>

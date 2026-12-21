@@ -20,7 +20,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
             </button>
         </div>
-        <button class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer" @onclick="ToggleCreateForm">
+        <button class="@(_showCreateForm ? "neo-btn bg-card text-foreground border-2 border-border shadow-neo-sm hover:bg-muted" : "neo-btn-primary shadow-neo") px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer" @onclick="ToggleCreateForm">
             @(_showCreateForm ? "Cancel" : "New Semester")
         </button>
     </div>
@@ -39,7 +39,7 @@
         </div>
         @if (!string.IsNullOrEmpty(_searchTerm))
         {
-            <button class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground text-sm font-black cursor-pointer" @onclick="ClearSearch" title="Clear search">×</button>
+            <button class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground text-sm font-black cursor-pointer" @onclick="ClearSearch" title="Clear search">Ã—</button>
         }
     </div>
 </div>
@@ -74,13 +74,13 @@
 
 @if (_viewMode == "table")
 {
-    <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo-lg overflow-hidden font-mono">
+    <div class="bg-card border-2 border-border rounded-xl shadow-neo-lg overflow-hidden font-mono">
         @if (_isLoading)
         {
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-sm animate-pulse">
                     <thead>
-                        <tr class="border-b-2 border-black dark:border-zinc-700 bg-muted/40 font-bold">
+                        <tr class="border-b-2 border-border bg-muted/40 font-bold">
                             <th class="px-4 py-3.5 font-semibold text-muted-foreground uppercase tracking-wider">Name</th>
                             <th class="px-4 py-3.5 font-semibold text-muted-foreground uppercase tracking-wider">Start Date</th>
                             <th class="px-4 py-3.5 font-semibold text-muted-foreground uppercase tracking-wider">End Date</th>
@@ -122,7 +122,7 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs font-mono">
                     <thead>
-                        <tr class="border-b-2 border-black dark:border-zinc-700 bg-muted/40">
+                        <tr class="border-b-2 border-border bg-muted/40">
                             <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Name</th>
                             <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">Start Date</th>
                             <th class="px-4 py-3.5 font-bold uppercase tracking-wider text-foreground">End Date</th>
@@ -149,7 +149,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="border-t-2 border-black dark:border-zinc-700 bg-card">
+            <div class="border-t-2 border-border bg-card">
                 <PaginationControl PageNumber="@_pageNumber" TotalPages="@_totalPages" PageChanged="OnPageChanged" />
             </div>
         }
@@ -188,7 +188,7 @@ else
     }
     else if (_semesters == null || !_semesters.Any())
     {
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl shadow-neo p-8 text-center text-foreground/80 text-xs font-mono font-bold">No semesters found. Create one to get started.</div>
+        <div class="bg-card border-2 border-border rounded-xl shadow-neo p-8 text-center text-foreground/80 text-xs font-mono font-bold">No semesters found. Create one to get started.</div>
     }
     else
     {
@@ -198,7 +198,7 @@ else
                 var status = GetSemesterStatus(sem.StartDate, sem.EndDate);
                 var progress = GetSemesterProgress(sem.StartDate, sem.EndDate);
                 
-                <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl p-5 flex flex-col justify-between shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all">
+                <div class="bg-card border-2 border-border rounded-xl p-5 flex flex-col justify-between shadow-neo hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-neo-lg transition-all">
                     <div>
                         <div class="flex justify-between items-start mb-3">
                             <h3 class="text-base font-black text-foreground tracking-tight font-sans">@sem.Name</h3>
@@ -255,7 +255,7 @@ else
                 </div>
             }
         </div>
-        <div class="border-2 border-black dark:border-zinc-700 rounded-xl bg-card mt-6 shadow-neo overflow-hidden">
+        <div class="border-2 border-border rounded-xl bg-card mt-6 shadow-neo overflow-hidden">
             <PaginationControl PageNumber="@_pageNumber" TotalPages="@_totalPages" PageChanged="OnPageChanged" />
         </div>
     }
@@ -264,7 +264,7 @@ else
 @if (_showWarningModal)
 {
     <div class="neo-scrim flex items-center justify-center z-[100] animate-in fade-in duration-200 p-4">
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-xl max-w-md w-full shadow-neo p-6 animate-in zoom-in-95 duration-200 font-mono">
+        <div class="bg-card border-2 border-border rounded-xl max-w-md w-full shadow-neo p-6 animate-in zoom-in-95 duration-200 font-mono">
             <div class="flex items-start gap-3 mb-4">
                 <div class="p-2.5 bg-destructive/20 text-destructive border-2 border-black rounded-lg shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-triangle-alert"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -275,7 +275,7 @@ else
                 </div>
             </div>
 
-            <div class="p-3.5 bg-muted/60 border-2 border-black dark:border-zinc-700 rounded-lg text-xs space-y-1.5 mb-5 shadow-neo-sm">
+            <div class="p-3.5 bg-muted/60 border-2 border-border rounded-lg text-xs space-y-1.5 mb-5 shadow-neo-sm">
                 <div class="flex justify-between text-foreground font-bold">
                     <span>Effective Lecture End:</span>
                     <span class="font-black text-foreground">@((_editingSemester.LectureEndDate ?? _editingSemester.EndDate).ToString("dd-MM-yyyy"))</span>
@@ -284,7 +284,7 @@ else
             </div>
 
             <div class="flex items-center justify-end gap-3 font-sans">
-                <button type="button" class="neo-btn bg-card text-foreground border-2 border-black dark:border-zinc-700 px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer" @onclick="() => _showWarningModal = false">
+                <button type="button" class="neo-btn bg-card text-foreground border-2 border-border px-4 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer" @onclick="() => _showWarningModal = false">
                     Cancel
                 </button>
                 <button type="button" class="neo-btn-destructive px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider cursor-pointer" @onclick="ConfirmAndUpdateSemester" disabled="@_isSubmitting">
@@ -298,7 +298,7 @@ else
 @if (_showErrorDialog)
 {
     <div class="neo-scrim flex items-center justify-center z-[100] animate-in fade-in duration-200">
-        <div class="bg-card border-2 border-black dark:border-zinc-700 rounded-2xl p-6 max-w-sm w-full shadow-neo-xl text-center animate-in zoom-in duration-200 font-mono">
+        <div class="bg-card border-2 border-border rounded-2xl p-6 max-w-sm w-full shadow-neo-xl text-center animate-in zoom-in duration-200 font-mono">
             <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-xl bg-destructive/20 text-destructive border-2 border-black shadow-neo-sm mb-4">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
