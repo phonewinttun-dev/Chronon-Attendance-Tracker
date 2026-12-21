@@ -66,6 +66,7 @@ public class RegisterAndVerifyHandlerTests
             Email = "  NewUser@Example.com ",
             FullName = "New User",
             Password = "Password123!",
+            ConfirmPassword = "Password123!",
             MobileNum = "+95911122233"
         }, CancellationToken.None);
 
@@ -102,6 +103,7 @@ public class RegisterAndVerifyHandlerTests
             Email = "PENDING@example.com",
             FullName = "Updated Name",
             Password = "NewPassword123!",
+            ConfirmPassword = "NewPassword123!",
             MobileNum = "+95999999999"
         }, CancellationToken.None);
 
@@ -134,7 +136,8 @@ public class RegisterAndVerifyHandlerTests
         {
             Email = "verified@example.com",
             FullName = "Intruder",
-            Password = "Password123!"
+            Password = "Password123!",
+            ConfirmPassword = "Password123!"
         }, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
@@ -152,7 +155,8 @@ public class RegisterAndVerifyHandlerTests
         {
             Email = "verifyme@example.com",
             FullName = "Verify Me",
-            Password = "Password123!"
+            Password = "Password123!",
+            ConfirmPassword = "Password123!"
         }, CancellationToken.None);
 
         var code = ExtractCode(_sender.SentEmails[0].Body);
@@ -170,6 +174,56 @@ public class RegisterAndVerifyHandlerTests
 
         var user = await _context.TblUsers.SingleAsync();
         Assert.True(user.IsEmailVerified);
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
+    public async Task Register_ShortPassword_Rejected()
+    {
+        // Arrange
+        await SeedUserRoleAsync();
+        var request = new RegisterRequest
+        {
+            Email = "short@example.com",
+            FullName = "Short Pass",
+            Password = "12345",
+            ConfirmPassword = "12345"
+        };
+
+        // Act
+        var result = await _registerHandler.Handle(request, CancellationToken.None);
+
+        // Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Password must be at least 6 characters.", result.Message);
+        Assert.Empty(await _context.TblUsers.ToListAsync());
+        Assert.Empty(_sender.SentEmails);
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
+    public async Task Register_MismatchedConfirmPassword_Rejected()
+    {
+        // Arrange
+        await SeedUserRoleAsync();
+        var request = new RegisterRequest
+        {
+            Email = "mismatch@example.com",
+            FullName = "Mismatch User",
+            Password = "Password123!",
+            ConfirmPassword = "DifferentPassword123!"
+        };
+
+        // Act
+        var result = await _registerHandler.Handle(request, CancellationToken.None);
+
+        // Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Passwords do not match.", result.Message);
+        Assert.Empty(await _context.TblUsers.ToListAsync());
+        Assert.Empty(_sender.SentEmails);
     }
 
     private sealed class DummyTokenService : ITokenService
