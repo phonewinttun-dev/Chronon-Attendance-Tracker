@@ -66,6 +66,7 @@ public sealed class AuthController(IAuthService authService, IMediator mediator)
     }
 
     [HttpPost("refresh-token")]
+    [EnableRateLimiting("session-policy")]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken = default)
     {
         var result = await authService.RefreshTokenAsync(request, cancellationToken);

@@ -65,7 +65,7 @@ Chronon is organized into **11 core feature modules**, coordinating frontend vie
 
 ### 1. Authentication & User Management
 * **JWT Token Lifecycles**: Issues cryptographically signed JWT access tokens and long-lived refresh tokens with automatic token rotation.
-* **Security & IP Rate Limiting**: Built-in fixed-window rate limiters (`auth-policy`: 5 req/min) mitigate brute-force attempts on login and registration endpoints.
+* **Security & IP Rate Limiting**: Built-in fixed-window rate limiters (`auth-policy`: 20 req/min) mitigate brute-force attempts on login and registration endpoints. Behind a proxy all users share one limit until `RateLimiting__ClientIpHeader` names a header that the host always overwrites (for example `CF-Connecting-IP`). To check: send 21 logins in a minute, each with a different fake value in that header. The last one must return `429`.
 * **User Lifecycle**: Supports user registration, profile queries, and administrative soft deletion.
 
 ### 2. Role & Permission Management (RBAC)

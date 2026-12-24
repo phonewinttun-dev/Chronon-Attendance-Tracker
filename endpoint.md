@@ -9,17 +9,17 @@ This document lists all of the HTTP endpoints defined within the project, detail
 ## 1. Authentication
 * **Controller:** [AuthController.cs](file:///d:/Practice/aspdotnetcore/attendance-tracker/Chronon-Attendance-Tracker/ACST.Api/Controllers/AuthController.cs)
 * **Base Route:** `api/Auth`
-* **Rate Limiting:** Enforced via `auth-policy` (5 requests / minute per client IP, returns HTTP `429 Too Many Requests` when exceeded).
+* **Rate Limiting:** Enforced via `auth-policy` (20 requests / minute per client IP) and `session-policy` (60 / minute, for `refresh-token`). Returns HTTP `429 Too Many Requests` when exceeded.
 
 | HTTP Verb | Route | Method | Required Permission | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `api/Auth/register` | `Register` | *None (Public)* | Registers a new unverified user account (or updates an unverified pending account) and emails a 6-digit verification OTP; returns `RegisterResponse` without tokens (Rate limited: 5 req/min). |
-| `POST` | `api/Auth/verify-email` | `VerifyEmail` | *None (Public)* | Verifies the 6-digit registration OTP and the account password, activates the account, and issues JWT access & refresh tokens (Rate limited: 5 req/min). |
-| `POST` | `api/Auth/resend-otp` | `ResendOtp` | *None (Public)* | Re-issues a 6-digit OTP for `VerifyEmail` or `ResetPassword` subject to 60 s cooldown and 5/hour cap (Rate limited: 5 req/min). |
-| `POST` | `api/Auth/forgot-password` | `ForgotPassword` | *None (Public)* | Emails a 6-digit password reset OTP for verified accounts; always returns `200 OK` with a neutral message to prevent account enumeration (Rate limited: 5 req/min). |
-| `POST` | `api/Auth/reset-password` | `ResetPassword` | *None (Public)* | Validates the 6-digit reset OTP, updates the user's password, and revokes all existing refresh tokens (Rate limited: 5 req/min). |
-| `POST` | `api/Auth/login` | `Login` | *None (Public)* | Authenticates user credentials and issues JWT access & refresh tokens; returns `403 Forbidden` if the account's email is not yet verified (Rate limited: 5 req/min). |
-| `POST` | `api/Auth/refresh-token` | `RefreshToken` | *None (Public)* | Rotates expired access token using a valid refresh token (Rate limited: 5 req/min). |
+| `POST` | `api/Auth/register` | `Register` | *None (Public)* | Registers a new unverified user account (or updates an unverified pending account) and emails a 6-digit verification OTP; returns `RegisterResponse` without tokens (Rate limited: 20 req/min). |
+| `POST` | `api/Auth/verify-email` | `VerifyEmail` | *None (Public)* | Verifies the 6-digit registration OTP and the account password, activates the account, and issues JWT access & refresh tokens (Rate limited: 20 req/min). |
+| `POST` | `api/Auth/resend-otp` | `ResendOtp` | *None (Public)* | Re-issues a 6-digit OTP for `VerifyEmail` or `ResetPassword` subject to 60 s cooldown and 5/hour cap (Rate limited: 20 req/min). |
+| `POST` | `api/Auth/forgot-password` | `ForgotPassword` | *None (Public)* | Emails a 6-digit password reset OTP for verified accounts; always returns `200 OK` with a neutral message to prevent account enumeration (Rate limited: 20 req/min). |
+| `POST` | `api/Auth/reset-password` | `ResetPassword` | *None (Public)* | Validates the 6-digit reset OTP, updates the user's password, and revokes all existing refresh tokens (Rate limited: 20 req/min). |
+| `POST` | `api/Auth/login` | `Login` | *None (Public)* | Authenticates user credentials and issues JWT access & refresh tokens; returns `403 Forbidden` if the account's email is not yet verified (Rate limited: 20 req/min). |
+| `POST` | `api/Auth/refresh-token` | `RefreshToken` | *None (Public)* | Rotates expired access token using a valid refresh token (Rate limited: 60 req/min). |
 | `GET` | `api/Auth/users` | `GetUsers` | `Permissions.Roles.View` *(Authenticated)* | Retrieves all registered system user accounts. |
 | `DELETE` | `api/Auth/users/{userId}` | `DeleteUser` | `Admin` role only | Soft deletes a registered system user account. Admins cannot delete their own account. |
 
