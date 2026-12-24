@@ -190,4 +190,7 @@ CREATE INDEX IF NOT EXISTS ix_tblusertoken_refreshtoken
 CREATE INDEX IF NOT EXISTS ix_tblsession_semester_deleted_date
   ON public."TblSession" ("SemesterId", "IsDeleted", "SessionDate");
 
-
+-- Registration needs the User role, and role management needs the Admin role
+INSERT INTO public."TblRole" ("RoleName")
+SELECT name FROM (VALUES ('Admin'), ('User')) AS required(name)
+WHERE NOT EXISTS (SELECT 1 FROM public."TblRole" r WHERE r."RoleName" = name AND r."DeleteFlag" IS NOT TRUE);

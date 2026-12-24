@@ -309,6 +309,23 @@ public class RegisterAndVerifyHandlerTests
         Assert.True(BCrypt.Net.BCrypt.Verify("OwnerPass123!", user.PasswordHash));
     }
 
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
+    public async Task Register_OnlyAdminRoleExists_CreatesNoUser()
+    {
+        // Arrange
+        _context.TblRoles.Add(new TblRole { RoleId = 1, RoleName = "Admin", DeleteFlag = false });
+        await _context.SaveChangesAsync();
+
+        // Act
+        var result = await _registerHandler.Handle(SignUp("OwnerPass123!"), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Empty(await _context.TblUsers.ToListAsync());
+    }
+
     private sealed class DummyTokenService : ITokenService
     {
         public string GenerateAccessToken(TblUser user, IEnumerable<string>? permissions = null) => "mock.access.token";

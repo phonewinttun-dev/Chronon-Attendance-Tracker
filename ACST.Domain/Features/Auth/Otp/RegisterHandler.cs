@@ -63,8 +63,7 @@ public sealed class RegisterHandler : IRequestHandler<RegisterRequest, Result<Re
         }
         else
         {
-            var role = await _context.TblRoles.FirstOrDefaultAsync(r => r.RoleName == "User" && r.DeleteFlag != true, cancellationToken)
-                   ?? await _context.TblRoles.FirstOrDefaultAsync(r => r.DeleteFlag != true, cancellationToken);
+            var role = await _context.TblRoles.FirstOrDefaultAsync(r => r.RoleName == "User" && r.DeleteFlag != true, cancellationToken);
 
             if (role is null)
             {
