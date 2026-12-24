@@ -244,4 +244,26 @@ public sealed class SessionLifecycleTests : IAsyncLifetime
         Assert.Empty(unmarked.Data!.Warnings);
         Assert.Single(absent.Data!.Warnings);
     }
+
+    [Theory]
+    [Trait("Category", "negative")]
+    [InlineData("Not Marked", true)]
+    [InlineData("Holiday", true)]
+    [InlineData("Late", false)]
+    public void Status_UnknownValue_FailsValidation(string status, bool isValid)
+    {
+        // Arrange
+        object[] requests =
+        [
+            new UpdateSessionStatusRequest { Status = status },
+            new BulkUpdateSessionStatusRequest { Status = status },
+            new UpdateClassSessionRequest { Status = status }
+        ];
+
+        // Act
+        var results = requests.Select(request => Validator.TryValidateObject(request, new ValidationContext(request), null, validateAllProperties: true));
+
+        // Assert
+        Assert.All(results, result => Assert.Equal(isValid, result));
+    }
 }

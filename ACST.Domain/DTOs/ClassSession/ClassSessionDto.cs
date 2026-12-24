@@ -34,6 +34,7 @@ public class GetClassSessionsRequest : PaginationRequest
 public sealed record UpdateSessionStatusRequest
 {
     [Required]
+    [SessionStatus]
     public string Status { get; set; } = string.Empty;
 }
 
@@ -62,6 +63,7 @@ public sealed record UpdateClassSessionRequest
     public DateTime EndDatetime { get; set; }
 
     [Required]
+    [SessionStatus]
     public string Status { get; set; } = string.Empty;
 }
 
@@ -71,6 +73,8 @@ public sealed record BulkUpdateSessionStatusRequest
     public List<long> SessionIds { get; set; } = new();
 
     [Required]
+    [SessionStatus]
     public string Status { get; set; } = string.Empty;
 }
 
+public sealed class SessionStatusAttribute() : AllowedValuesAttribute("Not Marked", "Present", "Absent", "Cancelled", "Holiday");
