@@ -131,6 +131,25 @@ public class AuthServiceTests
     }
 
     [Fact]
+    [Trait("Category", "positive")]
+    public async Task CreateSessionAsync_UsesConfiguredRefreshTokenLifetime()
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("JwtSettings:RefreshTokenExpiryDays", "9")]).Build();
+        var service = new AuthService(_context, new DummyTokenService(), configuration);
+        var user = new TblUser { Email = "lifetime@example.com", IsEmailVerified = true, DeleteFlag = false };
+        _context.TblUsers.Add(user);
+        await _context.SaveChangesAsync();
+
+        // Act
+        await service.CreateSessionAsync(user);
+
+        // Assert
+        var expiresAt = (await _context.TblUsertokens.SingleAsync()).ExpiresAt;
+        Assert.InRange(expiresAt!.Value, DateTime.UtcNow.AddDays(8.9), DateTime.UtcNow.AddDays(9.1));
+    }
+
+    [Fact]
     [Trait("Category", "negative")]
     [Trait("Category", "security")]
     public async Task LoginAsync_UnverifiedUser_ReturnsEmailNotVerifiedFailure()

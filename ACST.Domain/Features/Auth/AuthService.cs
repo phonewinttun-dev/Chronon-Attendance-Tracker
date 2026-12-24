@@ -245,7 +245,7 @@ public sealed class AuthService : IAuthService
 
     private double GetRefreshTokenExpiryInDays()
     {
-        if (double.TryParse(_configuration["JwtSettings:RefreshTokenExpiryInDays"], out double days))
+        if (double.TryParse(_configuration["JwtSettings:RefreshTokenExpiryDays"], out double days))
         {
             return Math.Clamp(days, 7, 30);
         }
