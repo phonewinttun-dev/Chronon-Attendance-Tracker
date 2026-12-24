@@ -771,7 +771,7 @@ else
 
         try
         {
-            var semestersResult = await Http.GetPagedResultAsync<SemesterDto>("api/semesters", _cts.Token);
+            var semestersResult = await Http.GetPagedResultAsync<SemesterDto>("api/semesters?pageSize=100", _cts.Token);
             var latestSemester = semestersResult?.Data?.OrderByDescending(s => s.StartDate).FirstOrDefault();
 
             if (latestSemester == null)
@@ -872,7 +872,7 @@ else
         _isLoadingModules = true;
         try
         {
-            var result = await Http.GetPagedResultAsync<ModuleDto>("api/modules", _cts.Token);
+            var result = await Http.GetPagedResultAsync<ModuleDto>("api/modules?pageSize=100", _cts.Token);
             if (result != null && result.IsSuccess)
             {
                 _modules = result.Data;
@@ -893,7 +893,7 @@ else
     {
         try
         {
-            var result = await Http.GetPagedResultAsync<SemesterDto>("api/semesters", _cts.Token);
+            var result = await Http.GetPagedResultAsync<SemesterDto>("api/semesters?pageSize=100", _cts.Token);
             if (result != null && result.IsSuccess)
             {
                 _semesters = result.Data;

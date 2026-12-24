@@ -347,7 +347,7 @@ else
     {
         try
         {
-            var result = await Http.GetPagedResultAsync<SemesterDto>("api/semesters", _cts.Token);
+            var result = await Http.GetPagedResultAsync<SemesterDto>("api/semesters?pageSize=100", _cts.Token);
             if (result?.IsSuccess == true && result.Data != null)
             {
                 _semesters = result.Data;
@@ -360,7 +360,7 @@ else
     {
         try
         {
-            var result = await Http.GetPagedResultAsync<ModuleDto>("api/modules", _cts.Token);
+            var result = await Http.GetPagedResultAsync<ModuleDto>("api/modules?pageSize=100", _cts.Token);
             if (result?.IsSuccess == true && result.Data != null)
             {
                 _modules = result.Data;

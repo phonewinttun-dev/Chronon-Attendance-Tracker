@@ -559,7 +559,7 @@ else
         _isError = false;
         try
         {
-            var semestersResult = await Http.GetPagedResultAsync<SemesterDto>("api/semesters", _cts.Token);
+            var semestersResult = await Http.GetPagedResultAsync<SemesterDto>("api/semesters?pageSize=100", _cts.Token);
             if (semestersResult != null && semestersResult.IsSuccess && semestersResult.Data != null)
             {
                 _semesters = semestersResult.Data.OrderByDescending(s => s.StartDate).ToList();
