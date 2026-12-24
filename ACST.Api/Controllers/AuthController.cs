@@ -73,6 +73,14 @@ public sealed class AuthController(IAuthService authService, IMediator mediator)
         return result.IsSuccess ? Ok(result) : MapError(result);
     }
 
+    [HttpPost("logout")]
+    [EnableRateLimiting("session-policy")]
+    public async Task<IActionResult> Logout([FromBody] LogoutRequest request, CancellationToken cancellationToken = default)
+    {
+        var result = await authService.LogoutAsync(request, cancellationToken);
+        return result.IsSuccess ? Ok(result) : MapError(result);
+    }
+
     [HttpGet("users")]
     [Authorize]
     [HasPermission(Permissions.Roles.View)]

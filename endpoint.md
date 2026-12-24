@@ -9,7 +9,7 @@ This document lists all of the HTTP endpoints defined within the project, detail
 ## 1. Authentication
 * **Controller:** [AuthController.cs](file:///d:/Practice/aspdotnetcore/attendance-tracker/Chronon-Attendance-Tracker/ACST.Api/Controllers/AuthController.cs)
 * **Base Route:** `api/Auth`
-* **Rate Limiting:** Enforced via `auth-policy` (20 requests / minute per client IP) and `session-policy` (60 / minute, for `refresh-token`). Returns HTTP `429 Too Many Requests` when exceeded.
+* **Rate Limiting:** Enforced via `auth-policy` (20 requests / minute per client IP) and `session-policy` (60 / minute, for `refresh-token` and `logout`). Returns HTTP `429 Too Many Requests` when exceeded.
 
 | HTTP Verb | Route | Method | Required Permission | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -20,6 +20,7 @@ This document lists all of the HTTP endpoints defined within the project, detail
 | `POST` | `api/Auth/reset-password` | `ResetPassword` | *None (Public)* | Validates the 6-digit reset OTP, updates the user's password, and revokes all existing refresh tokens (Rate limited: 20 req/min). |
 | `POST` | `api/Auth/login` | `Login` | *None (Public)* | Authenticates user credentials and issues JWT access & refresh tokens; returns `403 Forbidden` if the account's email is not yet verified (Rate limited: 20 req/min). |
 | `POST` | `api/Auth/refresh-token` | `RefreshToken` | *None (Public)* | Rotates expired access token using a valid refresh token (Rate limited: 60 req/min). |
+| `POST` | `api/Auth/logout` | `Logout` | *None (Public)* | Revokes the given refresh token; always returns `200 OK`, also for unknown tokens (Rate limited: 60 req/min). |
 | `GET` | `api/Auth/users` | `GetUsers` | `Permissions.Roles.View` *(Authenticated)* | Retrieves all registered system user accounts. |
 | `DELETE` | `api/Auth/users/{userId}` | `DeleteUser` | `Admin` role only | Soft deletes a registered system user account. Admins cannot delete their own account. |
 

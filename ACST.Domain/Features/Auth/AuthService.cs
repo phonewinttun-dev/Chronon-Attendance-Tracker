@@ -141,6 +141,21 @@ public sealed class AuthService : IAuthService
         return Result<LoginResponse>.Success(response, "Tokens refreshed successfully.");
     }
 
+    public async Task<Result> LogoutAsync(LogoutRequest request, CancellationToken cancellationToken = default)
+    {
+        var hashedToken = HashToken(request.RefreshToken);
+        var userToken = await _context.TblUsertokens.FirstOrDefaultAsync(ut => ut.RefreshToken == hashedToken && ut.DeleteFlag != true, cancellationToken);
+        if (userToken is not null)
+        {
+            userToken.IsRevoked = true;
+            userToken.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        // Same answer for unknown tokens, so the endpoint does not reveal which tokens exist.
+        return Result.Success("Signed out.");
+    }
+
     #region User Management
     public async Task<Result> UpdateProfileAsync(int userId, UpdateProfileRequest request, CancellationToken cancellationToken = default)
     {

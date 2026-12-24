@@ -85,6 +85,11 @@ public sealed record RefreshTokenRequest
     public string RefreshToken { get; set; } = string.Empty;
 }
 
+public sealed record LogoutRequest
+{
+    public string RefreshToken { get; set; } = string.Empty;
+}
+
 public sealed record UpdateProfileRequest
 {
     public string FullName { get; set; } = string.Empty;
