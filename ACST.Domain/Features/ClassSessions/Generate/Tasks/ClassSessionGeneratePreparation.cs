@@ -93,7 +93,7 @@ public sealed partial class ClassSessionService
                     Status = status,
                     MagicLinkToken = Guid.NewGuid(),
                     GoogleEventId = null,
-                    UserId = CurrentUserId,
+                    UserId = semester.UserId,
                     IsDeleted = false
                 });
             }

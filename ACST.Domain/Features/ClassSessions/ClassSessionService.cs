@@ -26,9 +26,7 @@ public sealed partial class ClassSessionService(
             ? value as CurrentUserContext
             : null;
 
-    private int? CurrentUserId => CurrentUser?.UserId;
-
-    private bool CanAccess(TblSession session)
+    private bool CanAccess(int? ownerId)
     {
         var user = CurrentUser;
         if (user is null || !user.IsAuthenticated)
@@ -36,7 +34,7 @@ public sealed partial class ClassSessionService(
             return false;
         }
 
-        return user.IsAdmin || session.UserId == user.UserId;
+        return user.IsAdmin || ownerId == user.UserId;
     }
 
     private IQueryable<TblSession> ActiveSessions

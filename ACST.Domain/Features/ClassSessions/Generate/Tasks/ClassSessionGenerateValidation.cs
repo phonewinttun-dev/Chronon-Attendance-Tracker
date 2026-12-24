@@ -21,7 +21,7 @@ public sealed partial class ClassSessionService
         var semester = await _context.TblSemesters
             .FirstOrDefaultAsync(s => s.Id == request.SemesterId && !s.IsDeleted, cancellationToken);
 
-        if (semester is null)
+        if (semester is null || !CanAccess(semester.UserId))
         {
             return Result<TblSemester>.NotFound("Semester not found.");
         }

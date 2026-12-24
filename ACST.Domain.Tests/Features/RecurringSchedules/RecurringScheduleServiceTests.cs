@@ -26,7 +26,7 @@ public class RecurringScheduleServiceTests
             
         _context = new AppDbContext(options);
         _googleCalendarMock = new DisabledGoogleCalendarService(new NullLogger<DisabledGoogleCalendarService>());
-        var classSessionService = new ClassSessionService(_context, _googleCalendarMock, NullLogger<ClassSessionService>.Instance);
+        var classSessionService = new ClassSessionService(_context, _googleCalendarMock, NullLogger<ClassSessionService>.Instance, httpContextAccessor: TestUser.Accessor(1, "Admin"));
         _service = new RecurringScheduleService(_context, classSessionService, _googleCalendarMock);
     }
 

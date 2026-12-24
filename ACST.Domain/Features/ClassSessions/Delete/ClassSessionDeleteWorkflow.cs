@@ -15,7 +15,7 @@ public sealed partial class ClassSessionService
             var session = await _context.TblSessions
                 .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, cancellationToken);
 
-            if (session is null || !CanAccess(session))
+            if (session is null || !CanAccess(session.UserId))
             {
                 return Result.NotFound("Session not found.");
             }
