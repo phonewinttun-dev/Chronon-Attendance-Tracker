@@ -15,6 +15,7 @@ public static class AuthMessages
 {
     public const string EmailNotVerified = "Please verify your email before signing in.";
     public const string CodeInvalid = "This code is no longer valid. Please request a new one.";
+    public const string VerificationInvalid = "The email, password or code is not correct. If you signed up more than once, use your latest password or register again.";
     public const string ForgotPasswordSent = "If an account exists for this email, a code has been sent.";
     public const string SendFailed = "We could not send the code. Please try again.";
 }
@@ -38,6 +39,7 @@ public sealed record RegisterResponse
 public sealed record VerifyEmailRequest : IRequest<Result<LoginResponse>>
 {
     public string Email { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
 }
 

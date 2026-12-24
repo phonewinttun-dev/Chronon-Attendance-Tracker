@@ -34,9 +34,22 @@ public sealed class RegisterHandler : IRequestHandler<RegisterRequest, Result<Re
 
         var existingUser = await OtpService.FindActiveUserByEmailAsync(_context, normalizedEmail, cancellationToken: cancellationToken);
 
-        TblUser user;
         if (existingUser is not null)
         {
+            if (existingUser.IsEmailVerified)
+            {
+                return Result<RegisterResponse>.Failure("Email is already registered.");
+            }
+
+            // Send the code first, so a blocked or failed request leaves the pending account unchanged.
+            var reissueResult = await _otpService.IssueAsync(existingUser, OtpPurpose.VerifyEmail, cancellationToken);
+            if (reissueResult.IsFailure)
+            {
+                return Result<RegisterResponse>.Failure(reissueResult.Message);
+            }
+
+            // Sending takes time. Never replace the password if the owner verified the account meanwhile.
+            await _context.Entry(existingUser).ReloadAsync(cancellationToken);
             if (existingUser.IsEmailVerified)
             {
                 return Result<RegisterResponse>.Failure("Email is already registered.");
@@ -46,7 +59,7 @@ public sealed class RegisterHandler : IRequestHandler<RegisterRequest, Result<Re
             existingUser.MobileNum = request.MobileNum;
             existingUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
             existingUser.UpdatedAt = now;
-            user = existingUser;
+            await _context.SaveChangesAsync(cancellationToken);
         }
         else
         {
@@ -58,7 +71,7 @@ public sealed class RegisterHandler : IRequestHandler<RegisterRequest, Result<Re
                 return Result<RegisterResponse>.Failure("Default role 'User' could not be found.");
             }
 
-            user = new TblUser
+            var user = new TblUser
             {
                 Email = normalizedEmail,
                 FullName = request.FullName,
@@ -72,14 +85,13 @@ public sealed class RegisterHandler : IRequestHandler<RegisterRequest, Result<Re
             };
 
             _context.TblUsers.Add(user);
-        }
+            await _context.SaveChangesAsync(cancellationToken);
 
-        await _context.SaveChangesAsync(cancellationToken);
-
-        var issueResult = await _otpService.IssueAsync(user, OtpPurpose.VerifyEmail, cancellationToken);
-        if (issueResult.IsFailure)
-        {
-            return Result<RegisterResponse>.Failure(issueResult.Message);
+            var issueResult = await _otpService.IssueAsync(user, OtpPurpose.VerifyEmail, cancellationToken);
+            if (issueResult.IsFailure)
+            {
+                return Result<RegisterResponse>.Failure(issueResult.Message);
+            }
         }
 
         return Result<RegisterResponse>.Success(

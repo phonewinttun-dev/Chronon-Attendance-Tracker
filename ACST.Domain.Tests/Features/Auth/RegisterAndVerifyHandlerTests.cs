@@ -164,6 +164,7 @@ public class RegisterAndVerifyHandlerTests
         var verifyResult = await _verifyHandler.Handle(new VerifyEmailRequest
         {
             Email = "VERIFYME@example.com",
+            Password = "Password123!",
             Code = code
         }, CancellationToken.None);
 
@@ -224,6 +225,88 @@ public class RegisterAndVerifyHandlerTests
         Assert.Equal("Passwords do not match.", result.Message);
         Assert.Empty(await _context.TblUsers.ToListAsync());
         Assert.Empty(_sender.SentEmails);
+    }
+
+    private static RegisterRequest SignUp(string password) => new()
+    {
+        Email = "victim@example.com",
+        FullName = "Victim",
+        Password = password,
+        ConfirmPassword = password
+    };
+
+    private static VerifyEmailRequest Verify(string password, string code) => new()
+    {
+        Email = "victim@example.com",
+        Password = password,
+        Code = code
+    };
+
+    private async Task EndCooldownAsync()
+    {
+        foreach (var otp in await _context.TblOtpcodes.ToListAsync())
+        {
+            otp.CreatedAt = otp.CreatedAt!.Value.AddMinutes(-2);
+        }
+
+        await _context.SaveChangesAsync();
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
+    public async Task VerifyEmail_AfterAttackerSignsUpAgain_RejectsOwnerAndStaysUnverified()
+    {
+        // Arrange
+        await SeedUserRoleAsync();
+        await _registerHandler.Handle(SignUp("OwnerPass123!"), CancellationToken.None);
+        await EndCooldownAsync();
+        var attack = await _registerHandler.Handle(SignUp("AttackerPass123!"), CancellationToken.None);
+        Assert.True(attack.IsSuccess, attack.Message);
+
+        // Act
+        var result = await _verifyHandler.Handle(Verify("OwnerPass123!", ExtractCode(_sender.SentEmails[1].Body)), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(AuthMessages.VerificationInvalid, result.Message);
+        Assert.False((await _context.TblUsers.SingleAsync()).IsEmailVerified);
+    }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    public async Task VerifyEmail_WrongPassword_DoesNotUseUpTheCode()
+    {
+        // Arrange
+        await SeedUserRoleAsync();
+        await _registerHandler.Handle(SignUp("OwnerPass123!"), CancellationToken.None);
+        var code = ExtractCode(_sender.SentEmails[0].Body);
+
+        // Act
+        var wrong = await _verifyHandler.Handle(Verify("Typo123!", code), CancellationToken.None);
+        var right = await _verifyHandler.Handle(Verify("OwnerPass123!", code), CancellationToken.None);
+
+        // Assert
+        Assert.True(wrong.IsFailure);
+        Assert.True(right.IsSuccess, right.Message);
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
+    public async Task Register_AgainDuringCooldown_LeavesPasswordUnchanged()
+    {
+        // Arrange
+        await SeedUserRoleAsync();
+        await _registerHandler.Handle(SignUp("OwnerPass123!"), CancellationToken.None);
+
+        // Act
+        var result = await _registerHandler.Handle(SignUp("AttackerPass123!"), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        var user = await _context.TblUsers.AsNoTracking().SingleAsync();
+        Assert.True(BCrypt.Net.BCrypt.Verify("OwnerPass123!", user.PasswordHash));
     }
 
     private sealed class DummyTokenService : ITokenService
