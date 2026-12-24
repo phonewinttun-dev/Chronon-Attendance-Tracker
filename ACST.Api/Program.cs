@@ -25,6 +25,8 @@ try
     var builder = WebApplication.CreateBuilder(args);
     builder.AddStageConfig();
     builder.Configuration.AddUserSecrets<Program>(optional: true);
+    // The last source wins, so hosting settings must come after the Config files.
+    builder.Configuration.AddEnvironmentVariables();
 
     builder.Services.AddSerilog((services, lc) => lc
         .MinimumLevel.Information()

@@ -124,6 +124,7 @@ Chronon is organized into **11 core feature modules**, coordinating frontend vie
 ### 11. Global Search & System Diagnostics
 * **Unified Multi-Entity Search**: Instantaneous search indexing across active Semesters, Modules, and Class Sessions.
 * **System Health Probes**: Dedicated `/health` endpoint validating Supabase PostgreSQL connection pool readiness.
+* **Required JWT Key**: The API does not start without `JwtSettings:SecretKey` (32 characters or more). Never commit it. Locally run `dotnet user-secrets set "JwtSettings:SecretKey" "<random text>" --project ACST.Api`. On a server set the `JwtSettings__SecretKey` environment variable.
 * **Interactive API Reference**: Built-in Scalar API Documentation (`/scalar/v1`) and Swagger UI (`/swagger`) available across all environments.
 * **Worker Dashboard**: Embedded Hangfire dashboard (`/hangfire`) with administrative role protection.
 
