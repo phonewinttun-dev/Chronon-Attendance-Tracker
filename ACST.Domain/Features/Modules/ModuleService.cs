@@ -4,6 +4,7 @@ using ACST.Domain.DTOs.RecurringSchedule;
 using ACST.Domain.Features.GoogleCalendar;
 using ACST.Shared;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 using ACST.Domain.Features.ClassSessions;
 using ACST.Domain.DTOs.ClassSession;
@@ -19,17 +20,20 @@ public sealed class ModuleService : IModuleService
     private readonly IGoogleCalendarService _googleCalendarService;
     private readonly IClassSessionService _classSessionService;
     private readonly IHttpContextAccessor? _httpContextAccessor;
+    private readonly ILogger<ModuleService>? _logger;
 
     public ModuleService(
         AppDbContext context,
         IGoogleCalendarService googleCalendarService,
         IClassSessionService classSessionService,
-        IHttpContextAccessor? httpContextAccessor = null)
+        IHttpContextAccessor? httpContextAccessor = null,
+        ILogger<ModuleService>? logger = null)
     {
         _context = context;
         _googleCalendarService = googleCalendarService;
         _classSessionService = classSessionService;
         _httpContextAccessor = httpContextAccessor;
+        _logger = logger;
     }
 
     private int? CurrentUserId
@@ -43,10 +47,10 @@ public sealed class ModuleService : IModuleService
 
     private bool IsAdmin => _httpContextAccessor?.HttpContext?.User?.IsInRole("Admin") ?? false;
 
-    private bool CanAccess(TblModule module)
+    private bool CanAccess(int? ownerId)
     {
         if (_httpContextAccessor?.HttpContext == null || IsAdmin) return true;
-        return CurrentUserId.HasValue && module.UserId == CurrentUserId.Value;
+        return CurrentUserId.HasValue && ownerId == CurrentUserId.Value;
     }
 
     private IQueryable<TblModule> ActiveModuleQuery
@@ -246,120 +250,142 @@ public sealed class ModuleService : IModuleService
             }
         }
 
-        // Begin database transaction
-        using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            string? semesterName = null;
-            if (request.SemesterId.HasValue)
-            {
-                var semester = await _context.TblSemesters
-                    .FirstOrDefaultAsync(s => s.Id == request.SemesterId.Value && !s.IsDeleted);
-
-                if (semester == null)
-                {
-                    return Result<ModuleDto>.Failure("Selected semester does not exist.");
-                }
-                semesterName = semester.Name;
-            }
-
-            var module = new TblModule
-            {
-                Name = request.Name,
-                ModuleCode = request.ModuleCode,
-                TeacherName = request.TeacherName,
-                SemesterId = request.SemesterId,
-                UserId = CurrentUserId,
-                IsDeleted = false
-            };
-
-            _context.TblModules.Add(module);
-            await _context.SaveChangesAsync(); // Generates module.Id
-
-            // Save schedules if any
-            if (request.Schedules != null && request.Schedules.Any() && request.SemesterId.HasValue)
-            {
-                var semesterIdValue = request.SemesterId.Value;
-                foreach (var schRequest in request.Schedules)
-                {
-                    var schedule = new TblRecurringSchedule
-                    {
-                        ModuleId = module.Id,
-                        SemesterId = semesterIdValue,
-                        DayOfWeek = schRequest.DayOfWeek,
-                        StartTime = schRequest.StartTime,
-                        EndTime = schRequest.EndTime,
-                        EffectiveStartDate = schRequest.EffectiveStartDate,
-                        EffectiveEndDate = schRequest.EffectiveEndDate,
-                        IsActive = true,
-                        IsDeleted = false
-                    };
-                    _context.TblRecurringSchedules.Add(schedule);
-                }
-                await _context.SaveChangesAsync();
-
-                if (request.GenerateSessions)
-                {
-                    await _classSessionService.GenerateSessionsAsync(new GenerateSessionsRequest
-                    {
-                        SemesterId = semesterIdValue,
-                        ModuleId = module.Id,
-                        SyncWithGoogleCalendar = request.SyncWithGoogleCalendar
-                    });
-                }
-            }
-
-            // Fetch saved schedules (removed redundant Include)
-            var schedulesList = new List<RecurringScheduleDto>();
-            if (request.Schedules != null && request.Schedules.Any() && request.SemesterId.HasValue)
-            {
-                schedulesList = await _context.TblRecurringSchedules
-                    .Where(s => s.ModuleId == module.Id && !s.IsDeleted)
-                    .Select(s => new RecurringScheduleDto
-                    {
-                        Id = s.Id,
-                        ModuleId = s.ModuleId,
-                        ModuleName = module.Name,
-                        SemesterId = s.SemesterId,
-                        SemesterName = s.Semester != null ? s.Semester.Name : string.Empty,
-                        DayOfWeek = s.DayOfWeek,
-                        StartTime = s.StartTime,
-                        EndTime = s.EndTime,
-                        EffectiveStartDate = s.EffectiveStartDate,
-                        EffectiveEndDate = s.EffectiveEndDate,
-                        IsActive = s.IsActive,
-                        CreatedAt = s.CreatedAt,
-                        UpdatedAt = s.UpdatedAt
-                    })
-                    .ToListAsync();
-            }
-
-            // Commit transaction after all steps succeed
-            await transaction.CommitAsync();
-
-            return Result<ModuleDto>.Success(new ModuleDto
-            {
-                Id = module.Id,
-                Name = module.Name,
-                ModuleCode = module.ModuleCode,
-                TeacherName = module.TeacherName,
-                        SemesterId = module.SemesterId,
-                SemesterName = semesterName,
-                AttendanceRate = 0,
-                TotalValidSessions = 0,
-                PresentSessions = 0,
-                AbsentSessions = 0,
-                CompletedSessions = 0,
-                Schedules = schedulesList,
-                CreatedAt = module.CreatedAt,
-                UpdatedAt = module.UpdatedAt
-            }, "Module created successfully.");
+            // A retrying execution strategy only accepts a transaction that it can replay as a whole.
+            return await _context.Database.CreateExecutionStrategy().ExecuteAsync(
+                token => CreateModuleInTransactionAsync(request, token),
+                cancellationToken);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            await transaction.RollbackAsync();
+            _logger?.LogError(ex, "[ACST.Domain] CreateModuleAsync => Unexpected error");
             return Result<ModuleDto>.Failure("An unexpected error occurred while creating the module.");
         }
+    }
+
+    private async Task<Result<ModuleDto>> CreateModuleInTransactionAsync(CreateModuleRequest request, CancellationToken cancellationToken)
+    {
+        // A retry must not save entities still tracked from the failed attempt.
+        _context.ChangeTracker.Clear();
+
+        // Returning without a commit rolls back when the transaction is disposed.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        string? semesterName = null;
+        var ownerId = CurrentUserId;
+        if (request.SemesterId.HasValue)
+        {
+            var semester = await _context.TblSemesters
+                .FirstOrDefaultAsync(s => s.Id == request.SemesterId.Value && !s.IsDeleted, cancellationToken);
+
+            if (semester is null || !CanAccess(semester.UserId))
+            {
+                return Result<ModuleDto>.Failure("Selected semester does not exist.");
+            }
+
+            ownerId = semester.UserId;
+            semesterName = semester.Name;
+        }
+
+        var module = new TblModule
+        {
+            Name = request.Name,
+            ModuleCode = request.ModuleCode,
+            TeacherName = request.TeacherName,
+            SemesterId = request.SemesterId,
+            UserId = ownerId,
+            IsDeleted = false
+        };
+
+        _context.TblModules.Add(module);
+        await _context.SaveChangesAsync(cancellationToken); // Generates module.Id
+
+        // Save schedules if any
+        if (request.Schedules != null && request.Schedules.Any() && request.SemesterId.HasValue)
+        {
+            var semesterIdValue = request.SemesterId.Value;
+            foreach (var schRequest in request.Schedules)
+            {
+                var schedule = new TblRecurringSchedule
+                {
+                    ModuleId = module.Id,
+                    SemesterId = semesterIdValue,
+                    UserId = ownerId,
+                    DayOfWeek = schRequest.DayOfWeek,
+                    StartTime = schRequest.StartTime,
+                    EndTime = schRequest.EndTime,
+                    EffectiveStartDate = schRequest.EffectiveStartDate,
+                    EffectiveEndDate = schRequest.EffectiveEndDate,
+                    IsActive = true,
+                    IsDeleted = false
+                };
+                _context.TblRecurringSchedules.Add(schedule);
+            }
+            await _context.SaveChangesAsync(cancellationToken);
+
+            if (request.GenerateSessions)
+            {
+                var generation = await _classSessionService.GenerateSessionsAsync(new GenerateSessionsRequest
+                {
+                    SemesterId = semesterIdValue,
+                    ModuleId = module.Id,
+                    SyncWithGoogleCalendar = request.SyncWithGoogleCalendar
+                }, cancellationToken);
+
+                // NotFound only means there are no schedules to generate from.
+                if (generation.ErrorType == ErrorType.SystemError)
+                {
+                    return Result<ModuleDto>.SystemError(generation.Message);
+                }
+            }
+        }
+
+        // Fetch saved schedules (removed redundant Include)
+        var schedulesList = new List<RecurringScheduleDto>();
+        if (request.Schedules != null && request.Schedules.Any() && request.SemesterId.HasValue)
+        {
+            schedulesList = await _context.TblRecurringSchedules
+                .Where(s => s.ModuleId == module.Id && !s.IsDeleted)
+                .Select(s => new RecurringScheduleDto
+                {
+                    Id = s.Id,
+                    ModuleId = s.ModuleId,
+                    ModuleName = module.Name,
+                    SemesterId = s.SemesterId,
+                    SemesterName = s.Semester != null ? s.Semester.Name : string.Empty,
+                    DayOfWeek = s.DayOfWeek,
+                    StartTime = s.StartTime,
+                    EndTime = s.EndTime,
+                    EffectiveStartDate = s.EffectiveStartDate,
+                    EffectiveEndDate = s.EffectiveEndDate,
+                    IsActive = s.IsActive,
+                    CreatedAt = s.CreatedAt,
+                    UpdatedAt = s.UpdatedAt
+                })
+                .ToListAsync(cancellationToken);
+        }
+
+        // Commit transaction after all steps succeed
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result<ModuleDto>.Success(new ModuleDto
+        {
+            Id = module.Id,
+            Name = module.Name,
+            ModuleCode = module.ModuleCode,
+            TeacherName = module.TeacherName,
+            SemesterId = module.SemesterId,
+            SemesterName = semesterName,
+            AttendanceRate = 0,
+            TotalValidSessions = 0,
+            PresentSessions = 0,
+            AbsentSessions = 0,
+            CompletedSessions = 0,
+            Schedules = schedulesList,
+            CreatedAt = module.CreatedAt,
+            UpdatedAt = module.UpdatedAt
+        }, "Module created successfully.");
     }
     #endregion
 
@@ -382,171 +408,191 @@ public sealed class ModuleService : IModuleService
             }
         }
 
-        using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            var module = await _context.TblModules.FirstOrDefaultAsync(m => m.Id == id && !m.IsDeleted);
-
-            if (module == null || !CanAccess(module))
-            {
-                return Result<ModuleDto>.Failure("Module not found.");
-            }
-
-            string? semesterName = null;
-            if (request.SemesterId is long semesterId)
-            {
-                var semester = await _context.TblSemesters.FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted);
-                if (semester == null)
-                {
-                    return Result<ModuleDto>.Failure("Selected semester does not exist or is deleted.");
-                }
-                semesterName = semester.Name;
-            }
-
-            module.Name = request.Name;
-            module.ModuleCode = request.ModuleCode;
-            module.TeacherName = request.TeacherName;
-            module.SemesterId = request.SemesterId;
-            module.UpdatedAt = DateTime.UtcNow;
-
-            // Fetch active schedules once to reduce database calls
-            var existingSchedules = await _context.TblRecurringSchedules
-                .Where(s => s.ModuleId == id && !s.IsDeleted)
-                .ToListAsync();
-
-            if (request.Schedules != null)
-            {
-                var requestScheduleIds = request.Schedules
-                    .Where(s => s.Id.HasValue && s.Id.Value > 0)
-                    .Select(s => s.Id!.Value)
-                    .ToHashSet();
-
-                var schedulesToDelete = existingSchedules
-                    .Where(s => !requestScheduleIds.Contains(s.Id))
-                    .ToList();
-
-                var toDeleteIds = schedulesToDelete.Select(d => d.Id).ToList();
-                if (toDeleteIds.Any())
-                {
-                    foreach (var s in schedulesToDelete)
-                    {
-                        s.IsDeleted = true;
-                        s.UpdatedAt = DateTime.UtcNow;
-                    }
-
-                    var associatedSessions = await _context.TblSessions
-                        .Where(s => toDeleteIds.Contains(s.RecurringScheduleId) && !s.IsDeleted && s.StartDatetime >= DateTime.UtcNow && s.Status == "Not Marked")
-                        .ToListAsync();
-                    foreach (var session in associatedSessions)
-                    {
-                        session.IsDeleted = true;
-                    }
-                }
-
-                foreach (var schedReq in request.Schedules)
-                {
-                    if (schedReq.Id.HasValue && schedReq.Id.Value > 0)
-                    {
-                        var existing = existingSchedules.FirstOrDefault(s => s.Id == schedReq.Id.Value);
-                        if (existing != null)
-                        {
-                            existing.SemesterId = request.SemesterId ?? 0;
-                            existing.DayOfWeek = schedReq.DayOfWeek;
-                            existing.StartTime = schedReq.StartTime;
-                            existing.EndTime = schedReq.EndTime;
-                            existing.EffectiveStartDate = schedReq.EffectiveStartDate;
-                            existing.EffectiveEndDate = schedReq.EffectiveEndDate;
-                            existing.UpdatedAt = DateTime.UtcNow;
-                        }
-                    }
-                    else
-                    {
-                        var newSchedule = new TblRecurringSchedule
-                        {
-                            ModuleId = id,
-                            SemesterId = request.SemesterId ?? 0,
-                            DayOfWeek = schedReq.DayOfWeek,
-                            StartTime = schedReq.StartTime,
-                            EndTime = schedReq.EndTime,
-                            EffectiveStartDate = schedReq.EffectiveStartDate,
-                            EffectiveEndDate = schedReq.EffectiveEndDate,
-                            IsActive = true,
-                            CreatedAt = DateTime.UtcNow,
-                            UpdatedAt = DateTime.UtcNow
-                        };
-                        _context.TblRecurringSchedules.Add(newSchedule);
-                    }
-                }
-            }
-            await _context.SaveChangesAsync();
-            if (request.Schedules != null && request.SemesterId is long validSemesterId)
-            {
-                await _classSessionService.GenerateSessionsAsync(new GenerateSessionsRequest
-                {
-                    SemesterId = validSemesterId,
-                    ModuleId = id
-                });
-            }
-            // Combine attendance counting into a single query
-            var sessionStats = await _context.TblSessions
-                .Where(s => s.ModuleId == id && !s.IsDeleted)
-                .GroupBy(s => 1)
-                .Select(g => new
-                {
-                    TotalValid = g.Count(s => s.Status != "Holiday" && s.Status != "Cancelled"),
-                    Present = g.Count(s => s.Status == "Present"),
-                    Absent = g.Count(s => s.Status == "Absent")
-                })
-                .FirstOrDefaultAsync();
-            var totalValid = sessionStats?.TotalValid ?? 0;
-            var present = sessionStats?.Present ?? 0;
-            var absent = sessionStats?.Absent ?? 0;
-            var completed = present + absent;
-            var rate = completed > 0 ? Math.Round((double)present / completed * 100, 2) : 0;
-            var schedulesList = await _context.TblRecurringSchedules
-                .Where(s => s.ModuleId == id && !s.IsDeleted)
-                .Select(s => new RecurringScheduleDto
-                {
-                    Id = s.Id,
-                    ModuleId = s.ModuleId,
-                    ModuleName = module.Name,
-                    SemesterId = s.SemesterId,
-                    SemesterName = s.Semester != null ? s.Semester.Name : string.Empty,
-                    DayOfWeek = s.DayOfWeek,
-                    StartTime = s.StartTime,
-                    EndTime = s.EndTime,
-                    EffectiveStartDate = s.EffectiveStartDate,
-                    EffectiveEndDate = s.EffectiveEndDate,
-                    IsActive = s.IsActive,
-                    CreatedAt = s.CreatedAt,
-                    UpdatedAt = s.UpdatedAt
-                })
-                .ToListAsync();
-            await transaction.CommitAsync();
-
-            return Result<ModuleDto>.Success(new ModuleDto
-            {
-                Id = module.Id,
-                Name = module.Name,
-                ModuleCode = module.ModuleCode,
-                TeacherName = module.TeacherName,
-                SemesterId = module.SemesterId,
-                SemesterName = semesterName,
-                AttendanceRate = rate,
-                TotalValidSessions = totalValid,
-                PresentSessions = present,
-                AbsentSessions = absent,
-                CompletedSessions = completed,
-                Schedules = schedulesList,
-                CreatedAt = module.CreatedAt,
-                UpdatedAt = module.UpdatedAt
-            }, "Module updated successfully.");
+            // A retrying execution strategy only accepts a transaction that it can replay as a whole.
+            return await _context.Database.CreateExecutionStrategy().ExecuteAsync(
+                token => UpdateModuleInTransactionAsync(id, request, token),
+                cancellationToken);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            await transaction.RollbackAsync();
+            _logger?.LogError(ex, "[ACST.Domain] UpdateModuleAsync => Unexpected error for ModuleId={ModuleId}", id);
             return Result<ModuleDto>.Failure("Failed to update module due to an internal server error.");
         }
+    }
+
+    private async Task<Result<ModuleDto>> UpdateModuleInTransactionAsync(long id, UpdateModuleRequest request, CancellationToken cancellationToken)
+    {
+        // A retry must not save entities still tracked from the failed attempt.
+        _context.ChangeTracker.Clear();
+
+        // Returning without a commit rolls back when the transaction is disposed.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        var module = await _context.TblModules.FirstOrDefaultAsync(m => m.Id == id && !m.IsDeleted, cancellationToken);
+
+        if (module is null || !CanAccess(module.UserId))
+        {
+            return Result<ModuleDto>.Failure("Module not found.");
+        }
+
+        string? semesterName = null;
+        if (request.SemesterId is long semesterId)
+        {
+            var semester = await _context.TblSemesters.FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted, cancellationToken);
+            if (semester is null || semester.UserId != module.UserId)
+            {
+                return Result<ModuleDto>.Failure("Selected semester does not exist or is deleted.");
+            }
+            semesterName = semester.Name;
+        }
+
+        module.Name = request.Name;
+        module.ModuleCode = request.ModuleCode;
+        module.TeacherName = request.TeacherName;
+        module.SemesterId = request.SemesterId;
+        module.UpdatedAt = DateTime.UtcNow;
+
+        // Fetch active schedules once to reduce database calls
+        var existingSchedules = await _context.TblRecurringSchedules
+            .Where(s => s.ModuleId == id && !s.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        if (request.Schedules != null)
+        {
+            var requestScheduleIds = request.Schedules
+                .Where(s => s.Id.HasValue && s.Id.Value > 0)
+                .Select(s => s.Id!.Value)
+                .ToHashSet();
+
+            var schedulesToDelete = existingSchedules
+                .Where(s => !requestScheduleIds.Contains(s.Id))
+                .ToList();
+
+            var toDeleteIds = schedulesToDelete.Select(d => d.Id).ToList();
+            if (toDeleteIds.Any())
+            {
+                foreach (var s in schedulesToDelete)
+                {
+                    s.IsDeleted = true;
+                    s.UpdatedAt = DateTime.UtcNow;
+                }
+
+                var associatedSessions = await _context.TblSessions
+                    .Where(s => toDeleteIds.Contains(s.RecurringScheduleId) && !s.IsDeleted && s.StartDatetime >= DateTime.UtcNow && s.Status == "Not Marked")
+                    .ToListAsync(cancellationToken);
+                foreach (var session in associatedSessions)
+                {
+                    session.IsDeleted = true;
+                }
+            }
+
+            foreach (var schedReq in request.Schedules)
+            {
+                if (schedReq.Id.HasValue && schedReq.Id.Value > 0)
+                {
+                    var existing = existingSchedules.FirstOrDefault(s => s.Id == schedReq.Id.Value);
+                    if (existing != null)
+                    {
+                        existing.SemesterId = request.SemesterId ?? 0;
+                        existing.DayOfWeek = schedReq.DayOfWeek;
+                        existing.StartTime = schedReq.StartTime;
+                        existing.EndTime = schedReq.EndTime;
+                        existing.EffectiveStartDate = schedReq.EffectiveStartDate;
+                        existing.EffectiveEndDate = schedReq.EffectiveEndDate;
+                        existing.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+                else
+                {
+                    var newSchedule = new TblRecurringSchedule
+                    {
+                        ModuleId = id,
+                        SemesterId = request.SemesterId ?? 0,
+                        UserId = module.UserId,
+                        DayOfWeek = schedReq.DayOfWeek,
+                        StartTime = schedReq.StartTime,
+                        EndTime = schedReq.EndTime,
+                        EffectiveStartDate = schedReq.EffectiveStartDate,
+                        EffectiveEndDate = schedReq.EffectiveEndDate,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow,
+                        UpdatedAt = DateTime.UtcNow
+                    };
+                    _context.TblRecurringSchedules.Add(newSchedule);
+                }
+            }
+        }
+        await _context.SaveChangesAsync(cancellationToken);
+        if (request.Schedules != null && request.SemesterId is long validSemesterId)
+        {
+            var generation = await _classSessionService.GenerateSessionsAsync(new GenerateSessionsRequest
+            {
+                SemesterId = validSemesterId,
+                ModuleId = id
+            }, cancellationToken);
+
+            // NotFound only means there are no schedules to generate from.
+            if (generation.ErrorType == ErrorType.SystemError)
+            {
+                return Result<ModuleDto>.SystemError(generation.Message);
+            }
+        }
+        // Combine attendance counting into a single query
+        var sessionStats = await _context.TblSessions
+            .Where(s => s.ModuleId == id && !s.IsDeleted)
+            .GroupBy(s => 1)
+            .Select(g => new
+            {
+                TotalValid = g.Count(s => s.Status != "Holiday" && s.Status != "Cancelled"),
+                Present = g.Count(s => s.Status == "Present"),
+                Absent = g.Count(s => s.Status == "Absent")
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        var totalValid = sessionStats?.TotalValid ?? 0;
+        var present = sessionStats?.Present ?? 0;
+        var absent = sessionStats?.Absent ?? 0;
+        var completed = present + absent;
+        var rate = completed > 0 ? Math.Round((double)present / completed * 100, 2) : 0;
+        var schedulesList = await _context.TblRecurringSchedules
+            .Where(s => s.ModuleId == id && !s.IsDeleted)
+            .Select(s => new RecurringScheduleDto
+            {
+                Id = s.Id,
+                ModuleId = s.ModuleId,
+                ModuleName = module.Name,
+                SemesterId = s.SemesterId,
+                SemesterName = s.Semester != null ? s.Semester.Name : string.Empty,
+                DayOfWeek = s.DayOfWeek,
+                StartTime = s.StartTime,
+                EndTime = s.EndTime,
+                EffectiveStartDate = s.EffectiveStartDate,
+                EffectiveEndDate = s.EffectiveEndDate,
+                IsActive = s.IsActive,
+                CreatedAt = s.CreatedAt,
+                UpdatedAt = s.UpdatedAt
+            })
+            .ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result<ModuleDto>.Success(new ModuleDto
+        {
+            Id = module.Id,
+            Name = module.Name,
+            ModuleCode = module.ModuleCode,
+            TeacherName = module.TeacherName,
+            SemesterId = module.SemesterId,
+            SemesterName = semesterName,
+            AttendanceRate = rate,
+            TotalValidSessions = totalValid,
+            PresentSessions = present,
+            AbsentSessions = absent,
+            CompletedSessions = completed,
+            Schedules = schedulesList,
+            CreatedAt = module.CreatedAt,
+            UpdatedAt = module.UpdatedAt
+        }, "Module updated successfully.");
     }
     #endregion
 
@@ -557,7 +603,7 @@ public sealed class ModuleService : IModuleService
         {
             var module = await _context.TblModules.FirstOrDefaultAsync(m => m.Id == id && !m.IsDeleted);
 
-            if (module == null || !CanAccess(module))
+            if (module == null || !CanAccess(module.UserId))
             {
                 return Result.Failure("Module not found.");
             }

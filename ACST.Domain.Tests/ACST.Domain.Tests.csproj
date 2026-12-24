@@ -26,4 +26,8 @@
     <ProjectReference Include="..\ACST.Domain\ACST.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\db.sql" Link="db.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
