@@ -46,10 +46,10 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
 
     private bool IsAdmin => _httpContextAccessor?.HttpContext?.User?.IsInRole("Admin") ?? false;
 
-    private bool CanAccess(TblRecurringSchedule schedule)
+    private bool CanAccess(int? ownerId)
     {
         if (_httpContextAccessor?.HttpContext == null || IsAdmin) return true;
-        return CurrentUserId.HasValue && schedule.UserId == CurrentUserId.Value;
+        return CurrentUserId.HasValue && ownerId == CurrentUserId.Value;
     }
 
     #region Get schedules by module
@@ -108,14 +108,16 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
     {
         try
         {
-            var moduleExists = await _context.TblModules.AnyAsync(m => m.Id == moduleId && !m.IsDeleted);
-            if (!moduleExists)
+            var module = await _context.TblModules
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.Id == moduleId && !m.IsDeleted, cancellationToken);
+            if (module is null || !CanAccess(module.UserId))
             {
                 return Result<RecurringScheduleDto>.Failure("Module not found.");
             }
 
-            var semester = await _context.TblSemesters.FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted);
-            if (semester == null)
+            var semester = await _context.TblSemesters.FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted, cancellationToken);
+            if (semester is null || semester.UserId != module.UserId)
             {
                 return Result<RecurringScheduleDto>.Failure("Semester not found.");
             }
@@ -150,12 +152,12 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
                 EffectiveStartDate = request.EffectiveStartDate,
                 EffectiveEndDate = request.EffectiveEndDate,
                 IsActive = true,
-                UserId = CurrentUserId,
+                UserId = module.UserId,
                 IsDeleted = false
             };
 
             _context.TblRecurringSchedules.Add(schedule);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
 
             if (request.GenerateSessions)
             {
@@ -164,13 +166,13 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
                     SemesterId = semesterId,
                     ModuleId = moduleId,
                     SyncWithGoogleCalendar = request.SyncWithGoogleCalendar
-                });
+                }, cancellationToken);
             }
 
             var created = await _context.TblRecurringSchedules
                 .Include(r => r.Module)
                 .Include(r => r.Semester)
-                .FirstAsync(r => r.Id == schedule.Id);
+                .FirstAsync(r => r.Id == schedule.Id, cancellationToken);
 
             return Result<RecurringScheduleDto>.Success(new RecurringScheduleDto
             {
@@ -206,7 +208,7 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
                 .Include(r => r.Semester)
                 .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
 
-            if (schedule == null || !CanAccess(schedule))
+            if (schedule == null || !CanAccess(schedule.UserId))
             {
                 return Result<RecurringScheduleDto>.Failure("Recurring schedule not found.");
             }
@@ -270,7 +272,7 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
         try
         {
             var schedule = await _context.TblRecurringSchedules.FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
-            if (schedule == null || !CanAccess(schedule)) return Result.Failure("Recurring schedule not found.");
+            if (schedule == null || !CanAccess(schedule.UserId)) return Result.Failure("Recurring schedule not found.");
 
             schedule.IsDeleted = true;
 
