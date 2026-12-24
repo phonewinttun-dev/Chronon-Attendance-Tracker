@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ACST.Api\ACST.Api.csproj" />
     <ProjectReference Include="..\ACST.Database\ACST.Database.csproj" />
     <ProjectReference Include="..\ACST.Domain\ACST.Domain.csproj" />
   </ItemGroup>

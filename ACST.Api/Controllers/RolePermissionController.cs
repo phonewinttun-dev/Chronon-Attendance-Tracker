@@ -37,7 +37,7 @@ public sealed class RolePermissionController(IRolePermissionService rolePermissi
     }
 
     [HttpPost("roles/{roleId}/permissions")]
-    [HasPermission(Permissions.Roles.Manage)]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> SetRolePermissions(int roleId, [FromBody] SetRolePermissionsRequest request, CancellationToken cancellationToken = default)
     {
         var result = await rolePermissionService.SetRolePermissionsAsync(roleId, request, cancellationToken);
@@ -45,7 +45,7 @@ public sealed class RolePermissionController(IRolePermissionService rolePermissi
     }
 
     [HttpPost("roles")]
-    [HasPermission(Permissions.Roles.Manage)]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request, CancellationToken cancellationToken = default)
     {
         var result = await rolePermissionService.CreateRoleAsync(request, cancellationToken);

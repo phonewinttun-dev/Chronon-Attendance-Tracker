@@ -76,29 +76,21 @@ public sealed class RolePermissionService : IRolePermissionService
 
     public async Task<Result> SetRolePermissionsAsync(int roleId, SetRolePermissionsRequest request, CancellationToken cancellationToken = default)
     {
-        var role = await _context.TblRoles.FirstOrDefaultAsync(r => r.RoleId == roleId && r.DeleteFlag != true);
+        var role = await _context.TblRoles.FirstOrDefaultAsync(r => r.RoleId == roleId && r.DeleteFlag != true, cancellationToken);
         if (role == null)
         {
             return Result.Failure("Role not found.");
         }
 
         // Remove existing permissions
-        var existingQuery = _context.TblRolepermissions.Where(rp => rp.RoleId == roleId);
-        if (_context.Database.IsRelational())
-        {
-            await existingQuery.ExecuteDeleteAsync();
-        }
-        else
-        {
-            var existing = await existingQuery.ToListAsync();
-            _context.TblRolepermissions.RemoveRange(existing);
-        }
+        var existing = await _context.TblRolepermissions.Where(rp => rp.RoleId == roleId).ToListAsync(cancellationToken);
+        _context.TblRolepermissions.RemoveRange(existing);
 
-        // Add new permissions in a single database roundtrip
+        // Removed and added rows are saved together, so a failure cannot leave the role without permissions
         var validPermissionIds = await _context.TblPermissions
             .Where(p => request.PermissionIds.Contains(p.PermissionId) && p.DeleteFlag != true)
             .Select(p => p.PermissionId)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var newRolePermissions = validPermissionIds.Select(permissionId => new TblRolepermission
         {
@@ -108,7 +100,7 @@ public sealed class RolePermissionService : IRolePermissionService
         });
         _context.TblRolepermissions.AddRange(newRolePermissions);
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
         return Result.Success($"Permissions updated for role {role.RoleName}.");
     }
 

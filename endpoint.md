@@ -21,7 +21,7 @@ This document lists all of the HTTP endpoints defined within the project, detail
 | `POST` | `api/Auth/login` | `Login` | *None (Public)* | Authenticates user credentials and issues JWT access & refresh tokens; returns `403 Forbidden` if the account's email is not yet verified (Rate limited: 5 req/min). |
 | `POST` | `api/Auth/refresh-token` | `RefreshToken` | *None (Public)* | Rotates expired access token using a valid refresh token (Rate limited: 5 req/min). |
 | `GET` | `api/Auth/users` | `GetUsers` | `Permissions.Roles.View` *(Authenticated)* | Retrieves all registered system user accounts. |
-| `DELETE` | `api/Auth/users/{userId}` | `DeleteUser` | `Permissions.Roles.Manage` *(Authenticated)* | Soft deletes a registered system user account. |
+| `DELETE` | `api/Auth/users/{userId}` | `DeleteUser` | `Admin` role only | Soft deletes a registered system user account. Admins cannot delete their own account. |
 
 ---
 
@@ -34,8 +34,8 @@ This document lists all of the HTTP endpoints defined within the project, detail
 | `GET` | `api/RolePermission/roles` | `GetRoles` | `Permissions.Roles.View` | Retrieves a list of all user roles. |
 | `GET` | `api/RolePermission/permissions` | `GetPermissions` | `Permissions.Roles.View` | Retrieves a list of all system permissions. |
 | `GET` | `api/RolePermission/roles/{roleId}/permissions` | `GetRolePermissions` | `Permissions.Roles.View` | Retrieves assigned permissions for a specific role. |
-| `POST` | `api/RolePermission/roles/{roleId}/permissions` | `SetRolePermissions` | `Permissions.Roles.Manage` | Sets or updates permissions assigned to a role. |
-| `POST` | `api/RolePermission/roles` | `CreateRole` | `Permissions.Roles.Manage` | Creates a new role. |
+| `POST` | `api/RolePermission/roles/{roleId}/permissions` | `SetRolePermissions` | `Admin` role only | Sets or updates permissions assigned to a role. |
+| `POST` | `api/RolePermission/roles` | `CreateRole` | `Admin` role only | Creates a new role. |
 
 ---
 

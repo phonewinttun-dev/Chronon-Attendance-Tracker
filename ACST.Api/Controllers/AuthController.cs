@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ACST.Api.Middleware;
 using ACST.Domain.DTOs.Auth;
 using ACST.Domain.Features.Auth;
@@ -81,10 +82,14 @@ public sealed class AuthController(IAuthService authService, IMediator mediator)
     }
 
     [HttpDelete("users/{userId}")]
-    [Authorize]
-    [HasPermission(Permissions.Roles.Manage)]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteUser(int userId, CancellationToken cancellationToken = default)
     {
+        if (User.FindFirstValue(ClaimTypes.NameIdentifier) == userId.ToString())
+        {
+            return MapError(Result.Validation("You cannot delete your own account."));
+        }
+
         var result = await authService.DeleteUserAsync(userId, cancellationToken);
         return result.IsSuccess ? Ok(result) : MapError(result);
     }
