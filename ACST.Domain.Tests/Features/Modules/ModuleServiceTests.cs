@@ -33,7 +33,7 @@ public class ModuleServiceTests
             
         _context = new AppDbContext(options);
         _calendarSpy = new TestGoogleCalendarService();
-        var classSessionService = new ClassSessionService(_context, _calendarSpy, NullLogger<ClassSessionService>.Instance);
+        var classSessionService = new ClassSessionService(_context, _calendarSpy, NullLogger<ClassSessionService>.Instance, httpContextAccessor: TestUser.Accessor(1, "Admin"));
         _service = new ModuleService(_context, _calendarSpy, classSessionService);
     }
 
@@ -742,6 +742,9 @@ public class ModuleServiceTests
             }
             return Task.FromResult(Result.Success("Fake sessions generated."));
         }
+
+        public Task<Result> RebuildFutureSessionsAsync(long semesterId, long moduleId, IReadOnlyCollection<long> scheduleIds, CancellationToken cancellationToken = default) =>
+            GenerateSessionsAsync(new GenerateSessionsRequest { SemesterId = semesterId, ModuleId = moduleId }, cancellationToken);
 
         public Task<Result> UpdateSessionStatusAsync(long id, UpdateSessionStatusRequest request, CancellationToken cancellationToken = default)
         {

@@ -77,6 +77,81 @@ public class AuthServiceTests
     [Fact]
     [Trait("Category", "negative")]
     [Trait("Category", "security")]
+    public async Task RefreshTokenAsync_AcceptsTokenButNotItsStoredHash()
+    {
+        // Arrange
+        var user = new TblUser { Email = "refresh@example.com", IsEmailVerified = true, DeleteFlag = false };
+        _context.TblUsers.Add(user);
+        await _context.SaveChangesAsync();
+        var session = await _service.CreateSessionAsync(user);
+        var storedHash = (await _context.TblUsertokens.SingleAsync()).RefreshToken;
+
+        // Act
+        var withHash = await _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = storedHash });
+        var withToken = await _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = session.Data!.RefreshToken });
+
+        // Assert
+        Assert.True(withHash.IsFailure);
+        Assert.True(withToken.IsSuccess, withToken.Message);
+    }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    [Trait("Category", "security")]
+    public async Task LogoutAsync_KnownToken_CannotBeRefreshedAgain()
+    {
+        // Arrange
+        var user = new TblUser { Email = "logout@example.com", IsEmailVerified = true, DeleteFlag = false };
+        _context.TblUsers.Add(user);
+        await _context.SaveChangesAsync();
+        var refreshToken = (await _service.CreateSessionAsync(user)).Data!.RefreshToken;
+
+        // Act
+        var logout = await _service.LogoutAsync(new LogoutRequest { RefreshToken = refreshToken });
+        var refresh = await _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = refreshToken });
+
+        // Assert
+        Assert.True(logout.IsSuccess);
+        Assert.True(refresh.IsFailure);
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
+    public async Task LogoutAsync_UnknownToken_StillReturnsSuccess()
+    {
+        // Arrange
+        var request = new LogoutRequest { RefreshToken = "unknown" };
+
+        // Act
+        var result = await _service.LogoutAsync(request);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    public async Task CreateSessionAsync_UsesConfiguredRefreshTokenLifetime()
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("JwtSettings:RefreshTokenExpiryDays", "9")]).Build();
+        var service = new AuthService(_context, new DummyTokenService(), configuration);
+        var user = new TblUser { Email = "lifetime@example.com", IsEmailVerified = true, DeleteFlag = false };
+        _context.TblUsers.Add(user);
+        await _context.SaveChangesAsync();
+
+        // Act
+        await service.CreateSessionAsync(user);
+
+        // Assert
+        var expiresAt = (await _context.TblUsertokens.SingleAsync()).ExpiresAt;
+        Assert.InRange(expiresAt!.Value, DateTime.UtcNow.AddDays(8.9), DateTime.UtcNow.AddDays(9.1));
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
     public async Task LoginAsync_UnverifiedUser_ReturnsEmailNotVerifiedFailure()
     {
         // Arrange

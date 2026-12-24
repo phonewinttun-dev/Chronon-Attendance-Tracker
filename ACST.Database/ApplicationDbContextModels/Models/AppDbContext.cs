@@ -44,7 +44,7 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("TblHoliday");
 
-            entity.HasIndex(e => e.HolidayDate, "holidays_holiday_date_key").IsUnique();
+            entity.HasIndex(e => e.HolidayDate, "ux_tblholiday_date_active").IsUnique().HasFilter("(NOT is_deleted)");
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CreatedAt)
@@ -165,6 +165,8 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => e.MagicLinkToken, "TblSession_MagicLinkToken_key").IsUnique();
 
             entity.HasIndex(e => new { e.SemesterId, e.IsDeleted, e.SessionDate }, "ix_tblsession_semester_deleted_date");
+
+            entity.HasIndex(e => new { e.RecurringScheduleId, e.ScheduledDate }, "ux_tblsession_schedule_slot_active").IsUnique().HasFilter("(NOT \"IsDeleted\")");
 
             entity.Property(e => e.Id).UseIdentityAlwaysColumn();
             entity.Property(e => e.Status).HasDefaultValueSql("'Not Marked'::text");

@@ -15,6 +15,8 @@ public partial class TblSession
 
     public DateOnly SessionDate { get; set; }
 
+    public DateOnly ScheduledDate { get; set; }
+
     public DateTime StartDatetime { get; set; }
 
     public DateTime EndDatetime { get; set; }
@@ -26,6 +28,8 @@ public partial class TblSession
     public string? GoogleEventId { get; set; }
 
     public bool IsDeleted { get; set; }
+
+    public bool DeletedByUser { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

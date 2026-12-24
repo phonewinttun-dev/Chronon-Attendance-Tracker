@@ -2,6 +2,7 @@ using ACST.WebApp;
 using ACST.WebApp.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.JSInterop;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
@@ -36,12 +37,15 @@ builder.Services.AddHttpClient("ChrononApi", client =>
     options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
+    // A write that timed out may still have been saved, so never send it twice.
+    options.Retry.DisableForUnsafeHttpMethods();
 });
 
 builder.Services.AddScoped(sp =>
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("ChrononApi"));
 
-builder.Services.AddScoped<AuthStateService>();
+// One copy for the app: IHttpClientFactory creates its handlers in a separate scope.
+builder.Services.AddSingleton<AuthStateService>();
 builder.Services.AddScoped<IToastService, ToastService>();
 
 await builder.Build().RunAsync();

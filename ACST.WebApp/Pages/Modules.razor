@@ -887,7 +887,7 @@
                 _selectedModule = _modules.FirstOrDefault(m => m.Id == _selectedModuleId);
             }
             
-            var semResult = await Http.GetPagedResultAsync<SemesterDto>("api/semesters", _cts.Token);
+            var semResult = await Http.GetPagedResultAsync<SemesterDto>("api/semesters?pageSize=100", _cts.Token);
             if (semResult != null && semResult.IsSuccess)
             {
                 _semesters = semResult.Data;

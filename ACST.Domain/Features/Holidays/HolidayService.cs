@@ -4,6 +4,7 @@ using ACST.Domain.Features.GoogleCalendar;
 using ACST.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace ACST.Domain.Features.Holidays;
 
@@ -72,27 +73,35 @@ public sealed class HolidayService(
     {
         try
         {
-            var existing = await context.TblHolidays.FirstOrDefaultAsync(h => h.HolidayDate == request.HolidayDate && !h.IsDeleted, cancellationToken);
-            if (existing is not null)
-                return Result<HolidayDto>.Conflict($"A holiday already exists for date {request.HolidayDate}.");
-
-            var holiday = new TblHoliday
+            return await InTransactionAsync(async token =>
             {
-                Name = request.Name,
-                HolidayDate = request.HolidayDate,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow
-            };
+                var existing = await context.TblHolidays.FirstOrDefaultAsync(h => h.HolidayDate == request.HolidayDate && !h.IsDeleted, token);
+                if (existing is not null)
+                    return Result<HolidayDto>.Conflict($"A holiday already exists for date {request.HolidayDate}.");
 
-            context.TblHolidays.Add(holiday);
-            await context.SaveChangesAsync(cancellationToken);
+                var holiday = new TblHoliday
+                {
+                    Name = request.Name,
+                    HolidayDate = request.HolidayDate,
+                    IsDeleted = false,
+                    CreatedAt = DateTime.UtcNow
+                };
 
-            return Result<HolidayDto>.Success(new HolidayDto
-            {
-                Id = holiday.Id,
-                Name = holiday.Name,
-                HolidayDate = holiday.HolidayDate
-            }, "Holiday created successfully.");
+                context.TblHolidays.Add(holiday);
+                await context.SaveChangesAsync(token);
+                await ChangeSessionStatusAsync([request.HolidayDate], "Not Marked", "Holiday", token);
+
+                return Result<HolidayDto>.Success(new HolidayDto
+                {
+                    Id = holiday.Id,
+                    Name = holiday.Name,
+                    HolidayDate = holiday.HolidayDate
+                }, "Holiday created successfully.");
+            }, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Result<HolidayDto>.Conflict("A holiday already exists for this date.");
         }
         catch (Exception ex)
         {
@@ -105,14 +114,18 @@ public sealed class HolidayService(
     {
         try
         {
-            var holiday = await context.TblHolidays.FirstOrDefaultAsync(h => h.Id == id && !h.IsDeleted, cancellationToken);
-            if (holiday is null)
-                return Result.NotFound("Holiday not found.");
+            return await InTransactionAsync(async token =>
+            {
+                var holiday = await context.TblHolidays.FirstOrDefaultAsync(h => h.Id == id && !h.IsDeleted, token);
+                if (holiday is null)
+                    return Result.NotFound("Holiday not found.");
 
-            holiday.IsDeleted = true;
-            await context.SaveChangesAsync(cancellationToken);
+                holiday.IsDeleted = true;
+                await context.SaveChangesAsync(token);
+                await ChangeSessionStatusAsync([holiday.HolidayDate], "Holiday", "Not Marked", token);
 
-            return Result.Success("Holiday deleted successfully.");
+                return Result.Success("Holiday deleted successfully.");
+            }, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -144,42 +157,86 @@ public sealed class HolidayService(
                 return Result<int>.Success(0, "No holidays found in the specified calendar and date range.");
             }
 
-            int addedCount = 0;
-            var existingHolidays = await context.TblHolidays
-                .Where(h => !h.IsDeleted && h.HolidayDate >= startDate && h.HolidayDate <= endDate)
-                .Select(h => h.HolidayDate)
-                .ToListAsync(cancellationToken);
-
-            var existingDates = new HashSet<DateOnly>(existingHolidays);
-
-            foreach (var holiday in fetchedHolidays)
+            return await InTransactionAsync(async token =>
             {
-                if (!existingDates.Contains(holiday.HolidayDate))
+                var existingHolidays = await context.TblHolidays
+                    .Where(h => !h.IsDeleted && h.HolidayDate >= startDate && h.HolidayDate <= endDate)
+                    .Select(h => h.HolidayDate)
+                    .ToListAsync(token);
+
+                var existingDates = new HashSet<DateOnly>(existingHolidays);
+
+                var addedDates = new List<DateOnly>();
+
+                foreach (var holiday in fetchedHolidays)
                 {
-                    context.TblHolidays.Add(new TblHoliday
+                    if (!existingDates.Contains(holiday.HolidayDate))
                     {
-                        Name = holiday.Name,
-                        HolidayDate = holiday.HolidayDate,
-                        IsDeleted = false,
-                        CreatedAt = DateTime.UtcNow
-                    });
+                        context.TblHolidays.Add(new TblHoliday
+                        {
+                            Name = holiday.Name,
+                            HolidayDate = holiday.HolidayDate,
+                            IsDeleted = false,
+                            CreatedAt = DateTime.UtcNow
+                        });
 
-                    existingDates.Add(holiday.HolidayDate);
-                    addedCount++;
+                        existingDates.Add(holiday.HolidayDate);
+                        addedDates.Add(holiday.HolidayDate);
+                    }
                 }
-            }
 
-            if (addedCount > 0)
-            {
-                await context.SaveChangesAsync(cancellationToken);
-            }
+                if (addedDates.Count > 0)
+                {
+                    await context.SaveChangesAsync(token);
+                    await ChangeSessionStatusAsync(addedDates, "Not Marked", "Holiday", token);
+                }
 
-            return Result<int>.Success(addedCount, $"Successfully imported {addedCount} new holidays.");
+                return Result<int>.Success(addedDates.Count, $"Successfully imported {addedDates.Count} new holidays.");
+            }, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Result<int>.Conflict("These holidays were just added. Please refresh the page.");
         }
         catch (Exception ex)
         {
             logger?.LogError(ex, "ImportGoogleCalendarHolidaysAsync => Failed to import holidays for {CalendarId}", calendarId);
             return Result<int>.SystemError("Failed to import holidays.");
         }
+    }
+
+    private Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken) where T : Result =>
+        // A retrying execution strategy only accepts a transaction that it can replay as a whole.
+        context.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            // A retry must not save entities still tracked from the failed attempt.
+            context.ChangeTracker.Clear();
+
+            await using var transaction = await context.Database.BeginTransactionAsync(token);
+            var result = await work(token);
+            if (result.IsSuccess)
+            {
+                await transaction.CommitAsync(token);
+            }
+
+            return result;
+        }, cancellationToken);
+
+    // Holidays are shared, so this changes the sessions of every user. Marked and cancelled sessions never change.
+    private async Task ChangeSessionStatusAsync(IReadOnlyCollection<DateOnly> dates, string fromStatus, string toStatus, CancellationToken cancellationToken)
+    {
+        var sessionsQuery = context.TblSessions.Where(s => dates.Contains(s.SessionDate) && !s.IsDeleted && s.Status == fromStatus);
+        if (context.Database.IsRelational())
+        {
+            await sessionsQuery.ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, toStatus), cancellationToken);
+            return;
+        }
+
+        foreach (var session in await sessionsQuery.ToListAsync(cancellationToken))
+        {
+            session.Status = toStatus;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
     }
 }

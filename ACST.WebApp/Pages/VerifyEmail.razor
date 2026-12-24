@@ -88,6 +88,18 @@
                 <ValidationMessage For="@(() => _model.Code)" class="text-xs font-mono text-destructive mt-1 block" />
             </div>
 
+            <div>
+                <label for="verify-password" class="block text-xs font-mono font-bold uppercase tracking-wider text-foreground mb-1.5">Password</label>
+                <input id="verify-password"
+                       type="password"
+                       class="w-full px-4 py-2.5 bg-card border-2 border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary text-xs font-mono font-bold transition-all placeholder:text-muted-foreground shadow-neo-sm"
+                       placeholder="The password you signed up with"
+                       @bind="_model.Password"
+                       @bind:event="oninput"
+                       autocomplete="current-password" />
+                <ValidationMessage For="@(() => _model.Password)" class="text-xs font-mono text-destructive mt-1 block" />
+            </div>
+
             <button type="submit"
                     disabled="@_isSubmitting"
                     class="neo-btn-primary w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-neo disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer">

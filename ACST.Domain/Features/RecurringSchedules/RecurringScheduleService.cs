@@ -46,10 +46,10 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
 
     private bool IsAdmin => _httpContextAccessor?.HttpContext?.User?.IsInRole("Admin") ?? false;
 
-    private bool CanAccess(TblRecurringSchedule schedule)
+    private bool CanAccess(int? ownerId)
     {
         if (_httpContextAccessor?.HttpContext == null || IsAdmin) return true;
-        return CurrentUserId.HasValue && schedule.UserId == CurrentUserId.Value;
+        return CurrentUserId.HasValue && ownerId == CurrentUserId.Value;
     }
 
     #region Get schedules by module
@@ -108,14 +108,16 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
     {
         try
         {
-            var moduleExists = await _context.TblModules.AnyAsync(m => m.Id == moduleId && !m.IsDeleted);
-            if (!moduleExists)
+            var module = await _context.TblModules
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.Id == moduleId && !m.IsDeleted, cancellationToken);
+            if (module is null || !CanAccess(module.UserId))
             {
                 return Result<RecurringScheduleDto>.Failure("Module not found.");
             }
 
-            var semester = await _context.TblSemesters.FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted);
-            if (semester == null)
+            var semester = await _context.TblSemesters.FirstOrDefaultAsync(s => s.Id == semesterId && !s.IsDeleted, cancellationToken);
+            if (semester is null || semester.UserId != module.UserId)
             {
                 return Result<RecurringScheduleDto>.Failure("Semester not found.");
             }
@@ -150,12 +152,12 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
                 EffectiveStartDate = request.EffectiveStartDate,
                 EffectiveEndDate = request.EffectiveEndDate,
                 IsActive = true,
-                UserId = CurrentUserId,
+                UserId = module.UserId,
                 IsDeleted = false
             };
 
             _context.TblRecurringSchedules.Add(schedule);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
 
             if (request.GenerateSessions)
             {
@@ -164,13 +166,13 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
                     SemesterId = semesterId,
                     ModuleId = moduleId,
                     SyncWithGoogleCalendar = request.SyncWithGoogleCalendar
-                });
+                }, cancellationToken);
             }
 
             var created = await _context.TblRecurringSchedules
                 .Include(r => r.Module)
                 .Include(r => r.Semester)
-                .FirstAsync(r => r.Id == schedule.Id);
+                .FirstAsync(r => r.Id == schedule.Id, cancellationToken);
 
             return Result<RecurringScheduleDto>.Success(new RecurringScheduleDto
             {
@@ -201,66 +203,95 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
     {
         try
         {
-            var schedule = await _context.TblRecurringSchedules
-                .Include(r => r.Module)
-                .Include(r => r.Semester)
-                .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
-
-            if (schedule == null || !CanAccess(schedule))
-            {
-                return Result<RecurringScheduleDto>.Failure("Recurring schedule not found.");
-            }
-
-            if (request.StartTime >= request.EndTime)
-            {
-                return Result<RecurringScheduleDto>.Failure("Start time must be before end time.");
-            }
-
-            if (request.EffectiveStartDate.HasValue && request.EffectiveEndDate.HasValue && request.EffectiveStartDate.Value > request.EffectiveEndDate.Value)
-            {
-                return Result<RecurringScheduleDto>.Failure("Effective start date must be on or before effective end date.");
-            }
-
-            if (request.EffectiveStartDate.HasValue && request.EffectiveStartDate.Value < schedule.Semester.StartDate)
-            {
-                return Result<RecurringScheduleDto>.Failure("Effective start date cannot be before semester start date.");
-            }
-
-            if (request.EffectiveEndDate.HasValue && request.EffectiveEndDate.Value > schedule.Semester.EndDate)
-            {
-                return Result<RecurringScheduleDto>.Failure("Effective end date cannot be after semester end date.");
-            }
-
-            schedule.DayOfWeek = request.DayOfWeek;
-            schedule.StartTime = request.StartTime;
-            schedule.EndTime = request.EndTime;
-            schedule.EffectiveStartDate = request.EffectiveStartDate;
-            schedule.EffectiveEndDate = request.EffectiveEndDate;
-            schedule.UpdatedAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
-
-            return Result<RecurringScheduleDto>.Success(new RecurringScheduleDto
-            {
-                Id = schedule.Id,
-                ModuleId = schedule.ModuleId,
-                ModuleName = schedule.Module.Name,
-                SemesterId = schedule.SemesterId,
-                SemesterName = schedule.Semester.Name,
-                DayOfWeek = schedule.DayOfWeek,
-                StartTime = schedule.StartTime,
-                EndTime = schedule.EndTime,
-                EffectiveStartDate = schedule.EffectiveStartDate,
-                EffectiveEndDate = schedule.EffectiveEndDate,
-                IsActive = schedule.IsActive,
-                CreatedAt = schedule.CreatedAt,
-                UpdatedAt = schedule.UpdatedAt
-            }, "Recurring schedule updated successfully.");
+            // A retrying execution strategy only accepts a transaction that it can replay as a whole.
+            return await _context.Database.CreateExecutionStrategy().ExecuteAsync(
+                token => UpdateScheduleInTransactionAsync(id, request, token),
+                cancellationToken);
         }
         catch (Exception ex)
         {
             return Result<RecurringScheduleDto>.Failure($"Failed to update recurring schedule: {ex.Message}");
         }
+    }
+
+    private async Task<Result<RecurringScheduleDto>> UpdateScheduleInTransactionAsync(long id, UpdateRecurringScheduleRequest request, CancellationToken cancellationToken)
+    {
+        // A retry must not save entities still tracked from the failed attempt.
+        _context.ChangeTracker.Clear();
+
+        // Returning without a commit rolls back when the transaction is disposed.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        var schedule = await _context.TblRecurringSchedules
+            .Include(r => r.Module)
+            .Include(r => r.Semester)
+            .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted, cancellationToken);
+
+        if (schedule == null || !CanAccess(schedule.UserId))
+        {
+            return Result<RecurringScheduleDto>.Failure("Recurring schedule not found.");
+        }
+
+        if (request.StartTime >= request.EndTime)
+        {
+            return Result<RecurringScheduleDto>.Failure("Start time must be before end time.");
+        }
+
+        if (request.EffectiveStartDate.HasValue && request.EffectiveEndDate.HasValue && request.EffectiveStartDate.Value > request.EffectiveEndDate.Value)
+        {
+            return Result<RecurringScheduleDto>.Failure("Effective start date must be on or before effective end date.");
+        }
+
+        if (request.EffectiveStartDate.HasValue && request.EffectiveStartDate.Value < schedule.Semester.StartDate)
+        {
+            return Result<RecurringScheduleDto>.Failure("Effective start date cannot be before semester start date.");
+        }
+
+        if (request.EffectiveEndDate.HasValue && request.EffectiveEndDate.Value > schedule.Semester.EndDate)
+        {
+            return Result<RecurringScheduleDto>.Failure("Effective end date cannot be after semester end date.");
+        }
+
+        var isChanged = schedule.DayOfWeek != request.DayOfWeek || schedule.StartTime != request.StartTime || schedule.EndTime != request.EndTime ||
+            schedule.EffectiveStartDate != request.EffectiveStartDate || schedule.EffectiveEndDate != request.EffectiveEndDate;
+
+        schedule.DayOfWeek = request.DayOfWeek;
+        schedule.StartTime = request.StartTime;
+        schedule.EndTime = request.EndTime;
+        schedule.EffectiveStartDate = request.EffectiveStartDate;
+        schedule.EffectiveEndDate = request.EffectiveEndDate;
+        schedule.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        if (isChanged)
+        {
+            var rebuild = await _classSessionService.RebuildFutureSessionsAsync(schedule.SemesterId, schedule.ModuleId, [schedule.Id], cancellationToken);
+
+            if (rebuild.IsFailure)
+            {
+                return Result<RecurringScheduleDto>.Failure(rebuild.Message, rebuild.ErrorType);
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result<RecurringScheduleDto>.Success(new RecurringScheduleDto
+        {
+            Id = schedule.Id,
+            ModuleId = schedule.ModuleId,
+            ModuleName = schedule.Module.Name,
+            SemesterId = schedule.SemesterId,
+            SemesterName = schedule.Semester.Name,
+            DayOfWeek = schedule.DayOfWeek,
+            StartTime = schedule.StartTime,
+            EndTime = schedule.EndTime,
+            EffectiveStartDate = schedule.EffectiveStartDate,
+            EffectiveEndDate = schedule.EffectiveEndDate,
+            IsActive = schedule.IsActive,
+            CreatedAt = schedule.CreatedAt,
+            UpdatedAt = schedule.UpdatedAt
+        }, "Recurring schedule updated successfully.");
     }
     #endregion
 
@@ -270,14 +301,14 @@ public sealed class RecurringScheduleService : IRecurringScheduleService
         try
         {
             var schedule = await _context.TblRecurringSchedules.FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
-            if (schedule == null || !CanAccess(schedule)) return Result.Failure("Recurring schedule not found.");
+            if (schedule == null || !CanAccess(schedule.UserId)) return Result.Failure("Recurring schedule not found.");
 
             schedule.IsDeleted = true;
 
             // Cascade soft-delete future unmarked class sessions for this deleted schedule
             // Retain any session that has already been marked (Present or Absent) to preserve attendance records
             var associatedSessions = await _context.TblSessions
-                .Where(s => s.RecurringScheduleId == id && !s.IsDeleted && s.StartDatetime >= DateTime.UtcNow && s.Status == "Not Marked")
+                .Where(s => s.RecurringScheduleId == id && !s.IsDeleted && s.StartDatetime >= DateTime.UtcNow && (s.Status == "Not Marked" || s.Status == "Holiday"))
                 .ToListAsync();
             foreach (var s in associatedSessions)
             {

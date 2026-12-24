@@ -368,7 +368,7 @@
     {
         try
         {
-            var result = await Http.GetPagedResultAsync<SemesterDto>("api/semesters", _cts.Token);
+            var result = await Http.GetPagedResultAsync<SemesterDto>("api/semesters?pageSize=100", _cts.Token);
             if (result != null && result.IsSuccess)
             {
                 _semesters = result.Data;

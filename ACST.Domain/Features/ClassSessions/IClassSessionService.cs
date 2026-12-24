@@ -8,6 +8,8 @@ public interface IClassSessionService
     Task<Result<PagedResult<ClassSessionDto>>> GetSessionsAsync(GetClassSessionsRequest request, CancellationToken cancellationToken = default);
     Task<Result<ClassSessionDto>> GetSessionByIdAsync(long id, CancellationToken cancellationToken = default);
     Task<Result> GenerateSessionsAsync(GenerateSessionsRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Replaces the future unmarked sessions of changed schedules. Call it inside a transaction, after checking access.</summary>
+    Task<Result> RebuildFutureSessionsAsync(long semesterId, long moduleId, IReadOnlyCollection<long> scheduleIds, CancellationToken cancellationToken = default);
     Task<Result> UpdateSessionStatusAsync(long id, UpdateSessionStatusRequest request, CancellationToken cancellationToken = default);
     Task<Result> BulkUpdateSessionStatusAsync(BulkUpdateSessionStatusRequest request, CancellationToken cancellationToken = default);
     Task<Result<string>> MarkAttendanceWithMagicLinkAsync(Guid token, CancellationToken cancellationToken = default);

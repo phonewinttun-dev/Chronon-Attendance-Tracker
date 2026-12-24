@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using ACST.Api.Extensions;
 using ACST.Api.Middleware;
 using ACST.Domain.Features;
+using ACST.Shared;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -25,6 +26,8 @@ try
     var builder = WebApplication.CreateBuilder(args);
     builder.AddStageConfig();
     builder.Configuration.AddUserSecrets<Program>(optional: true);
+    // The last source wins, so hosting settings must come after the Config files.
+    builder.Configuration.AddEnvironmentVariables();
 
     builder.Services.AddSerilog((services, lc) => lc
         .MinimumLevel.Information()
@@ -103,23 +106,25 @@ try
     });
 
     // Configure Rate Limiting
+    // Behind a proxy every request has the proxy's address. Name a header here only if the host always overwrites it, or clients can fake it.
+    var clientIpHeader = builder.Configuration["RateLimiting:ClientIpHeader"];
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.AddPolicy("auth-policy", context =>
+        options.OnRejected = async (context, cancellationToken) =>
+            await context.HttpContext.Response.WriteAsJsonAsync(Result.Failure("Too many requests. Please wait a minute and try again."), cancellationToken);
+
+        AddPerClientPolicy("auth-policy", 20);
+        AddPerClientPolicy("session-policy", 60);
+        AddPerClientPolicy("magic-link-policy", 10);
+
+        void AddPerClientPolicy(string name, int permitsPerMinute) => options.AddPolicy(name, context =>
             RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? "anon",
+                (string.IsNullOrEmpty(clientIpHeader) ? null : context.Request.Headers[clientIpHeader].FirstOrDefault())
+                    ?? context.Connection.RemoteIpAddress?.ToString() ?? "anon",
                 _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 5,
-                    Window = TimeSpan.FromMinutes(1)
-                }));
-        options.AddPolicy("magic-link-policy", context =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? "anon",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 10,
+                    PermitLimit = permitsPerMinute,
                     Window = TimeSpan.FromMinutes(1)
                 }));
     });

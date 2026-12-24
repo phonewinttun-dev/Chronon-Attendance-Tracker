@@ -5,7 +5,7 @@
 [![Frontend](https://img.shields.io/badge/Frontend-Blazor%20WASM%20%2B%20TailwindCSS-purple.svg)](https://dotnet.microsoft.com/en-us/apps/aspnet/web-apps/blazor)
 [![API Docs](https://img.shields.io/badge/API%20Docs-Scalar%20%2F%20OpenAPI-orange.svg)](https://scalar.com/)
 
-**Chronon** is a personal academic operations platform designed to organize class schedules, monitor attendance rates in real time, and streamline attendance logging through Google Calendar synchronization, time-window-validated passwordless magic links, and background automation.
+**Chronon** is a personal academic operations platform designed to organize class schedules, monitor attendance rates in real time, and log attendance quickly. Public holidays can be imported from Google Calendar.
 
 ---
 
@@ -17,8 +17,8 @@ Chronon addresses irregular class attendance and schedule complexity by providin
 
 1. **Real-time visibility**: Immediate insight into overall and per-module attendance performance.
 2. **Early warning system**: Visual health indicators (Green / Yellow / Red alerts) to safeguard against falling below the critical 75% threshold.
-3. **Frictionless logging**: Single-click **"Mark as Present" magic links** delivered directly into Google Calendar event descriptions, secured by cryptographic tokens and UTC time windows.
-4. **Intelligent automation**: Automated recurrence generation, public holiday exclusion, and proactive background reminders.
+3. **Quick logging**: Mark one session or many at once in the web app.
+4. **Automation**: Weekly schedules become class sessions, and public holidays are left out of the attendance rate.
 
 ---
 
@@ -47,7 +47,7 @@ Chronon-Attendance-Tracker/
 
 ## Comprehensive Feature Modules
 
-Chronon is organized into **11 core feature modules**, coordinating frontend views, backend APIs, and background workers:
+Chronon is organized into **10 core feature modules**, coordinating frontend views and backend APIs:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -57,29 +57,29 @@ Chronon is organized into **11 core feature modules**, coordinating frontend vie
 │  • Auth & Users          │  • Semesters             │  • Recurring Schedules                │
 │  • Role & Permissions    │  • Modules (Courses)     │  • Class Sessions & Attendance Log    │
 ├──────────────────────────┼──────────────────────────┼───────────────────────────────────────┤
-│ 4. Integrations & Sync   │ 5. Proactive Workers     │ 6. Intelligence & Search              │
-│  • Google Calendar OAuth │  • Hangfire Reminders    │  • Real-Time Analytics & Dashboard    │
-│  • Holidays Management   │  • System Health Checks  │  • Unified Cross-Entity Search        │
+│ 4. Holidays              │ 5. Diagnostics           │ 6. Intelligence & Search              │
+│  • Google Calendar OAuth │  • System Health Checks  │  • Real-Time Analytics & Dashboard    │
+│  • Holidays Management   │  • API Reference (dev)   │  • Unified Cross-Entity Search        │
 └──────────────────────────┴──────────────────────────┴───────────────────────────────────────┘
 ```
 
 ### 1. Authentication & User Management
 * **JWT Token Lifecycles**: Issues cryptographically signed JWT access tokens and long-lived refresh tokens with automatic token rotation.
-* **Security & IP Rate Limiting**: Built-in fixed-window rate limiters (`auth-policy`: 5 req/min) mitigate brute-force attempts on login and registration endpoints.
+* **Security & IP Rate Limiting**: Built-in fixed-window rate limiters (`auth-policy`: 20 req/min) mitigate brute-force attempts on login and registration endpoints. Behind a proxy all users share one limit until `RateLimiting__ClientIpHeader` names a header that the host always overwrites (for example `CF-Connecting-IP`). To check: send 21 logins in a minute, each with a different fake value in that header. The last one must return `429`.
 * **User Lifecycle**: Supports user registration, profile queries, and administrative soft deletion.
 
 ### 2. Role & Permission Management (RBAC)
-* **Granular Matrix**: Dynamic mapping of system roles (`Admin`, `Student`, etc.) to functional permissions across all endpoints.
+* **Granular Matrix**: Dynamic mapping of system roles (`Admin`, `User`, etc.) to functional permissions across all endpoints.
 * **Administrative Bypass**: Built-in permission handlers allow users with the `Admin` role to bypass individual permission checks across all administrative actions.
 
 ### 3. Semester Management
 * **Academic Boundaries**: Configures semester lifecycles with strict start and end dates.
 * **Lecture End Date & Horizon Pruning**: Supports dedicated `lectureEndDate` boundaries; modifying this date automatically identifies and removes orphan sessions scheduled beyond class weeks.
-* **Cascading Soft-Delete**: Deleting a semester safely soft-deletes nested modules, recurring schedules, and class sessions, while triggering background cleanup of synchronized calendar events.
+* **Cascading Soft-Delete**: Deleting a semester safely soft-deletes nested modules, recurring schedules, and class sessions in one transaction.
 
 ### 4. Modules (Courses)
-* **Course Cataloging**: Defines academic courses with unique module codes, descriptive names, assigned professors/lecturers, and UI color badges.
-* **Integrity Validation**: Prevents duplicate module codes within active semesters and handles module-level soft deletions.
+* **Course Cataloging**: Defines academic courses with a name and a module code.
+* **Soft Deletion**: Deleting a module also removes its schedules and sessions.
 
 ### 5. Recurring Schedules
 * **Recurrence Engine**: Maps weekly course meeting rules (day of week, start time, end time) to academic modules.
@@ -87,106 +87,63 @@ Chronon is organized into **11 core feature modules**, coordinating frontend vie
 * **Cascade Rescheduling**: Adjusting or deleting recurrence rules synchronizes directly with affected future sessions.
 
 ### 6. Class Sessions & Attendance Tracking
-* **Automated & Manual Session Creation**: Generates calendar-aware sessions based on recurrence rules or allows ad-hoc individual session creation.
+* **Automated Session Creation**: Generates sessions from recurrence rules. Sessions that the user moved or deleted are not created again.
 * **5-State Attendance Tracking**: Tracks each class session as `Not Marked`, `Present`, `Absent`, `Cancelled`, or `Holiday`.
-* **Frictionless Magic Links**: Issues unique UUID-based magic links for one-click attendance check-in without requiring active UI login.
+* **Magic Links**: Each session has a unique link that marks it as present without a login. The links work, but nothing sends or shows them to users today.
 * **UTC Grace-Period Validation**: Magic links are strictly validated against a dynamic grace period (**from 15 minutes before class until 1 hour after class**), preventing early or retroactive check-in tampering.
-* **Bulk Attendance Operations**: Blazor UI supports multi-select bulk operations to mark, excuse, or cancel multiple sessions simultaneously with confirmation modal flows.
+* **Bulk Attendance Operations**: Blazor UI supports multi-select bulk operations to mark or cancel multiple sessions simultaneously with confirmation modal flows.
 
-### 7. Google Calendar Integration
-* **OAuth 2.0 Authorization**: Connects to the user's Google Calendar with secure token persistence and refresh handling.
-* **Bi-Directional Event Synchronization**: Automatically creates Google Calendar events for generated class sessions and removes events upon session cancellation or semester deletion.
-* **Magic Link Injection**: Injects the secure, passwordless "Mark as Present" check-in link directly into the Google Calendar event description for instant lock-screen or calendar notification check-in.
+### 7. Google Calendar Connection
+* **Off by Default**: Set `GoogleCalendar:Enabled`, `ClientId` and `ClientSecret` to turn it on.
+* **OAuth 2.0 Authorization**: Connects to a Google account. Today the connection is only used to import holidays.
+* **Not Implemented**: Class sessions are not sent to Google Calendar.
 
 ### 8. Holidays Management
 * **Exception Handling**: Allows manual registration of academic and campus holidays.
 * **Google Calendar Holiday Import**: Imports national and religious public holidays directly from Google Calendar feeds.
-* **Automatic Session Tagging**: Class sessions matching holiday dates are automatically flagged as `Holiday` and excluded from the attendance calculation denominator.
+* **Automatic Session Tagging**: Adding a holiday changes `Not Marked` sessions on that date to `Holiday`, and deleting it changes them back. `Holiday` sessions are left out of the attendance rate.
 
-### 9. Automated Notifications & Background Workers
-* **Hangfire Scheduled Infrastructure**: Uses persistent PostgreSQL-backed Hangfire workers for autonomous system execution:
-  * `upcoming-class-notifications` (Every 5 mins): Dispatches alerts 15 minutes prior to scheduled class start times.
-  * `post-class-30min-reminders` (Every 5 mins): Reminds students to log attendance if a session ended 30 minutes ago and remains `Not Marked`.
-  * `evening-attendance-reminder` (Daily at 18:30): Audits the day's completed classes and alerts the user of any unlogged sessions before day-end.
-  * `daily-dashboard-update` (Daily at midnight): Recalculates and caches aggregate semester metrics in `TblSemesterDashboardSummary`.
-  * `cleanup-old-notifications` (Daily at 02:00): Purges stale notification records older than retention policies.
-* **In-App Notification Center**: Interactive notification bell in the Blazor header featuring real-time unread counts and read-state management.
-
-### 10. Analytics & Health Dashboard
+### 9. Analytics & Health Dashboard
 * **Dynamic Month Filtering**: Allows instantaneous filtering of statistics by overall semester or specific calendar months.
-* **Cached Summary Engine**: Reads from `TblSemesterDashboardSummary` to eliminate expensive on-the-fly table aggregations during dashboard loads.
+* **Live Figures**: Statistics are calculated from the sessions on each request.
 * **Visual Metric Indicators**: Real-time progress bars and status banners:
   * 🟢 **Green ($\ge 75\%$)**: Safe attendance standing.
   * 🟡 **Yellow ($60\% - 74\%$)**: Warning state — imminent risk of falling below examination threshold.
   * 🔴 **Red ($< 60\%$)**: Critical failure state — immediate remediation required.
-* **Trend Visualizations**: Daily and weekly distribution charts, alongside per-module breakdown graphs with course code badges.
+* **Trend Visualizations**: Daily and weekly distribution charts, alongside per-module breakdown graphs.
 
-### 11. Global Search & System Diagnostics
+### 10. Global Search & System Diagnostics
 * **Unified Multi-Entity Search**: Instantaneous search indexing across active Semesters, Modules, and Class Sessions.
 * **System Health Probes**: Dedicated `/health` endpoint validating Supabase PostgreSQL connection pool readiness.
-* **Interactive API Reference**: Built-in Scalar API Documentation (`/scalar/v1`) and Swagger UI (`/swagger`) available across all environments.
-* **Worker Dashboard**: Embedded Hangfire dashboard (`/hangfire`) with administrative role protection.
+* **Required JWT Key**: The API does not start without `JwtSettings:SecretKey` (32 characters or more). Never commit it. Locally run `dotnet user-secrets set "JwtSettings:SecretKey" "<random text>" --project ACST.Api`. On a server set the `JwtSettings__SecretKey` environment variable.
+* **Interactive API Reference**: Scalar API documentation at `/scalar/v1`, in the development environment only.
 
 ---
 
 ## End-to-End Project Flow
 
-The following sequence details how students, client applications, backend APIs, background workers, and external services interact across the complete system lifecycle.
+The following sequence details how students, client applications, backend APIs, and external services interact across the complete system lifecycle.
 
 ### System Interaction Diagram
 
 ```mermaid
 flowchart TD
-    subgraph Client["Client Interface"]
-        Web["Blazor WebApp (WASM / PWA)"]
-        GCalApp["Google Calendar App / Email"]
-    end
+    Web["Blazor WebApp (WASM / PWA)"]
+    API["ASP.NET Core 10 Web API: controllers, permissions, domain services"]
+    DB[("Supabase PostgreSQL")]
+    GCal["Google Calendar API"]
 
-    subgraph API["ASP.NET Core 10 Web API"]
-        Controllers["Controllers & Auth / RBAC"]
-        DomainServices["Domain Feature Services"]
-        RateLimiter["IP Rate Limiter"]
-    end
-
-    subgraph Storage["Persistence & Processing"]
-        DB[("Supabase PostgreSQL")]
-        HangfireWorker["Hangfire Background Engine"]
-    end
-
-    subgraph External["External Integrations"]
-        GCalAPI["Google Calendar API"]
-    end
-
-    %% Setup Phase
-    Web -->|"1. Setup Semesters, Modules & Schedules"| Controllers
-    Controllers --> DomainServices
-    DomainServices -->|"Store definitions"| DB
-
-    %% Generation & Sync Phase
-    DomainServices -->|"2. Generate recurring sessions"| DB
-    DomainServices -->|"3. Sync events & inject Magic Links"| GCalAPI
-    GCalAPI -->|"Display event with link"| GCalApp
-
-    %% Daily Attendance Flow
-    GCalApp -->|"4a. One-click Magic Link (Token in URL)"| RateLimiter
-    RateLimiter -->|"Validate grace period [-15m, +60m]"| DomainServices
-    Web -->|"4b. Manual or Bulk Attendance update"| Controllers
-    DomainServices -->|"Update status to Present/Absent"| DB
-
-    %% Background Jobs Flow
-    HangfireWorker -->|"5a. Trigger 15m & 30m reminders"| DB
-    HangfireWorker -->|"5b. Recompute daily statistics cache"| DB
-    DB -->|"Deliver in-app notifications"| Web
-
-    %% Analytics Flow
-    Web -->|"6. Load cached summary & charts"| Controllers
-    Controllers -->|"Query TblSemesterDashboardSummary"| DB
+    Web -->|"1. Set up semesters, modules and schedules"| API
+    API -->|"2. Generate sessions"| DB
+    GCal -.->|"3. Import holidays (optional)"| API
+    Web -->|"4. Mark attendance, one or many"| API
+    API -->|"5. Calculate statistics from sessions"| Web
 ```
 
 ### The 4-Stage Lifecycle Workflow
 
 ```
-[ Stage 1: Setup ] ──> [ Stage 2: Generation & Sync ] ──> [ Stage 3: Attendance Logging ] ──> [ Stage 4: Background & Analytics ]
+[ Stage 1: Setup ] ──> [ Stage 2: Generation ] ──> [ Stage 3: Attendance Logging ] ──> [ Stage 4: Analytics ]
 ```
 
 #### Stage 1: Academic Configuration & Setup
@@ -195,31 +152,18 @@ flowchart TD
 3. **Course & Schedule Mapping**: Academic modules are created and mapped to weekly recurring schedule slots (e.g., *CS101 on Mon & Wed 09:00 - 11:00*).
 4. **Holiday Ingestion**: National or institutional holidays are imported from Google Calendar or defined manually.
 
-#### Stage 2: Schedule Generation & Calendar Synchronization
+#### Stage 2: Schedule Generation
 1. **Materialization**: The schedule engine expands weekly recurrence rules across the semester timeline, generating individual `TblSession` records.
 2. **Holiday Resolution**: The engine cross-references generated dates with holiday tables, automatically tagging intersecting sessions as `Holiday`.
-3. **Calendar Synchronization**: If Google Calendar integration is connected, the API exports sessions to Google Calendar via batch requests.
-4. **Token Generation**: A unique cryptographic `MagicLinkToken` is assigned to each session and embedded into the Google Calendar event description.
+3. **Token Generation**: A unique `MagicLinkToken` is assigned to each session.
 
 #### Stage 3: Daily Attendance Logging
-1. **Option A: Single-Click Magic Link Check-in**:
-   * The student opens their Google Calendar event or notification and clicks the injected magic link.
-   * The API rate limiter validates the incoming IP request.
-   * The server validates the session token and checks the current UTC timestamp against the allowable grace window:
+1. **Web app**: The student marks one session, or many sessions from a filtered list.
+2. **Magic link**: Opening the link sets the session to `Present`, but only inside this time window:
      $$\text{Start Time} - 15 \text{ mins} \le \text{Current UTC Time} \le \text{End Time} + 60 \text{ mins}$$
-   * If within the grace window, the session status updates to `Present` idempotently, and a responsive HTML confirmation view is returned.
-2. **Option B: Blazor Dashboard Management**:
-   * The student logs attendance directly in the web app, marking individual sessions or performing bulk updates across filtered lists.
 
-#### Stage 4: Background Automation & Analytics Monitoring
-1. **Proactive Reminders**:
-   * Hangfire audits upcoming sessions every 5 minutes and pushes alerts 15 minutes before class.
-   * Sessions ending without attendance after 30 minutes trigger follow-up reminders.
-   * At 18:30 daily, an evening sweep alerts the student of any unresolved classes.
-2. **Metrics Recalculation**:
-   * Hangfire executes the daily summary worker at midnight, updating `TblSemesterDashboardSummary`.
-3. **Visual Health Assessment**:
-   * The Blazor dashboard renders real-time stats and monthly trend charts, warning the student with color-coded alerts if their attendance falls toward the 75% threshold.
+#### Stage 4: Analytics Monitoring
+1. **Visual Health Assessment**: The Blazor dashboard shows current stats and monthly trend charts, with color-coded alerts when attendance falls below the 75% threshold.
 
 ---
 

@@ -22,7 +22,7 @@ public sealed partial class ClassSessionService
         var session = await _context.TblSessions
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, cancellationToken);
 
-        if (session is null || !CanAccess(session))
+        if (session is null || !CanAccess(session.UserId))
         {
             return Result<TblSession>.NotFound("Session not found.");
         }
@@ -33,7 +33,7 @@ public sealed partial class ClassSessionService
         // }
 
         var moduleExists = await _context.TblModules
-            .AnyAsync(m => m.Id == request.ModuleId && !m.IsDeleted, cancellationToken);
+            .AnyAsync(m => m.Id == request.ModuleId && !m.IsDeleted && m.UserId == session.UserId, cancellationToken);
 
         if (!moduleExists)
         {

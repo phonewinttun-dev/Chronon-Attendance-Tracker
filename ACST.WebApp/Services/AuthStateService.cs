@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.JSInterop;
 using ACST.WebApp.Models;
@@ -12,6 +16,8 @@ namespace ACST.WebApp.Services
         private readonly IJSRuntime _js;
         private const string SessionKey = "chronon_auth_session";
         private const string RoleOverrideKey = "chronon_role_override";
+
+        private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
         public event Action? OnChange;
 
@@ -39,7 +45,8 @@ namespace ACST.WebApp.Services
                     CurrentUser = JsonSerializer.Deserialize<LoginResponseDto>(json);
                     if (CurrentUser != null)
                     {
-                        if (IsAccessTokenExpired(CurrentUser.AccessToken))
+                        // An expired session with a refresh token is renewed by the next API call.
+                        if (IsAccessTokenExpired(CurrentUser.AccessToken) && string.IsNullOrEmpty(CurrentUser.RefreshToken))
                         {
                             CurrentUser = null;
                             ActiveRole = "User";
@@ -82,6 +89,92 @@ namespace ACST.WebApp.Services
             NotifyStateChanged();
         }
 
+        /// <summary>Returns a usable access token, renewing it first when less than a minute is left.</summary>
+        public async Task<string?> GetAccessTokenAsync(Func<string, Task<HttpResponseMessage>> sendRefresh, CancellationToken cancellationToken)
+        {
+            CurrentUser ??= await ReadSavedSessionAsync();
+            if (CurrentUser is null || !NeedsRefresh(CurrentUser))
+            {
+                return CurrentUser?.AccessToken;
+            }
+
+            await _refreshLock.WaitAsync(cancellationToken);
+            try
+            {
+                if (CurrentUser is null)
+                {
+                    return null;
+                }
+
+                // Another request or browser tab may have renewed it already, and each refresh token works only once.
+                var session = await ReadSavedSessionAsync() ?? CurrentUser;
+                if (!NeedsRefresh(session))
+                {
+                    await ApplyRefreshedSessionAsync(session);
+                    return session.AccessToken;
+                }
+
+                CurrentUser = session;
+                using var response = await sendRefresh(session.RefreshToken);
+                var renewed = response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<ApiResult<LoginResponseDto>>(CancellationToken.None))?.Data : null;
+                var isRejected = response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized;
+
+                if (isRejected)
+                {
+                    // shortcut: a short wait lets another tab save the token it just renewed; use the browser's Web Locks API if tabs still get signed out.
+                    await Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None);
+                    var saved = await ReadSavedSessionAsync();
+                    renewed = saved?.RefreshToken != session.RefreshToken ? saved : null;
+                }
+
+                if (CurrentUser?.RefreshToken != session.RefreshToken)
+                {
+                    // The user signed out or signed in again while waiting.
+                    return CurrentUser?.AccessToken;
+                }
+
+                if (renewed is not null)
+                {
+                    await ApplyRefreshedSessionAsync(renewed);
+                }
+                else if (isRejected)
+                {
+                    await LogoutAsync();
+                }
+
+                return CurrentUser?.AccessToken;
+            }
+            finally
+            {
+                _refreshLock.Release();
+            }
+        }
+
+        private static bool NeedsRefresh(LoginResponseDto session) =>
+            !string.IsNullOrEmpty(session.RefreshToken) && IsAccessTokenExpired(session.AccessToken, TimeSpan.FromMinutes(1));
+
+        private async Task ApplyRefreshedSessionAsync(LoginResponseDto session)
+        {
+            CurrentUser = session;
+            var roleOverride = await GetStorageItemAsync(RoleOverrideKey);
+            ActiveRole = (IsActualAdmin && !string.IsNullOrEmpty(roleOverride)) ? roleOverride : session.RoleName;
+            await SetStorageItemAsync(SessionKey, JsonSerializer.Serialize(session));
+            NotifyStateChanged();
+        }
+
+        private async Task<LoginResponseDto?> ReadSavedSessionAsync()
+        {
+            try
+            {
+                var json = await GetStorageItemAsync(SessionKey);
+                return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<LoginResponseDto>(json);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
         public async Task SwitchRoleAsync(string newRole)
         {
             if (!IsActualAdmin && !string.Equals(newRole, "User", StringComparison.OrdinalIgnoreCase))
@@ -98,8 +191,10 @@ namespace ACST.WebApp.Services
             NotifyStateChanged();
         }
 
-        public async Task LogoutAsync()
+        /// <summary>Signs out in this browser and returns the refresh token, so the caller can revoke it on the server.</summary>
+        public async Task<string?> LogoutAsync()
         {
+            var refreshToken = (await ReadSavedSessionAsync() ?? CurrentUser)?.RefreshToken;
             CurrentUser = null;
             ActiveRole = "User";
 
@@ -111,9 +206,10 @@ namespace ACST.WebApp.Services
             catch { }
 
             NotifyStateChanged();
+            return refreshToken;
         }
 
-        private bool IsAccessTokenExpired(string? accessToken)
+        private static bool IsAccessTokenExpired(string? accessToken, TimeSpan margin = default)
         {
             if (string.IsNullOrWhiteSpace(accessToken))
             {
@@ -147,7 +243,7 @@ namespace ACST.WebApp.Services
                 }
 
                 var expiration = DateTimeOffset.FromUnixTimeSeconds(expSeconds).UtcDateTime;
-                return expiration <= DateTime.UtcNow;
+                return expiration <= DateTime.UtcNow + margin;
             }
             catch
             {

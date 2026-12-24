@@ -391,6 +391,9 @@ public class VerifyEmailRequestDto
     [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
     public string Email { get; set; } = string.Empty;
 
+    [Required(ErrorMessage = "Password is required.")]
+    public string Password { get; set; } = string.Empty;
+
     [Required(ErrorMessage = "Verification code is required.")]
     [RegularExpression(@"^\d{6}$", ErrorMessage = "Code must be exactly 6 digits.")]
     public string Code { get; set; } = string.Empty;

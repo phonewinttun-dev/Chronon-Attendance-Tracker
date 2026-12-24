@@ -25,9 +25,10 @@ public sealed class VerifyEmailHandler : IRequestHandler<VerifyEmailRequest, Res
 
         var user = await OtpService.FindActiveUserByEmailAsync(_context, normalizedEmail, includeRole: true, cancellationToken);
 
-        if (user is null || user.IsEmailVerified)
+        // Anyone can sign up again with a pending email, so the code alone does not prove whose password is stored.
+        if (user is null || user.IsEmailVerified || string.IsNullOrEmpty(user.PasswordHash) || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
         {
-            return Result<LoginResponse>.Failure(AuthMessages.CodeInvalid);
+            return Result<LoginResponse>.Failure(AuthMessages.VerificationInvalid);
         }
 
         var verifyResult = await _otpService.VerifyAsync(user, OtpPurpose.VerifyEmail, request.Code, cancellationToken);

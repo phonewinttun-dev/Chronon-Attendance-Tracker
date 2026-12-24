@@ -34,18 +34,21 @@ public sealed partial class ClassSessionService
             .Select(h => h.HolidayDate)
             .ToHashSetAsync(cancellationToken);
 
-        var existingSessionsQuery = await _context.TblSessions
-            .Where(s => s.SemesterId == semester.Id && !s.IsDeleted)
-            .Select(s => new { s.RecurringScheduleId, s.SessionDate })
+        var scheduleIds = schedules.Select(s => s.Id).ToList();
+
+        // A session the user deleted still fills its slot, so it does not come back.
+        var existingSlots = await _context.TblSessions
+            .Where(s => scheduleIds.Contains(s.RecurringScheduleId) && (!s.IsDeleted || s.DeletedByUser))
+            .Select(s => new { s.RecurringScheduleId, s.ScheduledDate })
             .ToListAsync(cancellationToken);
 
-        var existingSessionsSet = existingSessionsQuery
-            .Select(e => (e.RecurringScheduleId, e.SessionDate))
-            .ToHashSet();
+        var existingDatesBySchedule = existingSlots.ToLookup(s => s.RecurringScheduleId, s => s.ScheduledDate);
 
         // Dynamic Timezone Handling
         const string timezoneId = "Asia/Yangon";
         var localTimeZone = TimeZoneInfo.FindSystemTimeZoneById(timezoneId);
+
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, localTimeZone));
 
         var newSessions = new List<TblSession>();
 
@@ -64,12 +67,19 @@ public sealed partial class ClassSessionService
                 continue;
             }
 
+            // After a class moved to another weekday, its past stays as it was. Do not invent past sessions on the new day.
+            var existingDates = existingDatesBySchedule[schedule.Id].ToHashSet();
+            if (scheduleStartDate < today && existingDates.Any(d => d < today && (int)d.DayOfWeek != schedule.DayOfWeek))
+            {
+                scheduleStartDate = today;
+            }
+
             var daysToAdd = ((int)schedule.DayOfWeek - (int)scheduleStartDate.DayOfWeek + 7) % 7;
             var firstDate = scheduleStartDate.AddDays(daysToAdd);
 
             for (var date = firstDate; date <= scheduleEndDate; date = date.AddDays(7))
             {
-                if (existingSessionsSet.Contains((schedule.Id, date)))
+                if (existingDates.Contains(date))
                 {
                     continue;
                 }
@@ -88,12 +98,13 @@ public sealed partial class ClassSessionService
                     ModuleId = schedule.ModuleId,
                     SemesterId = semester.Id,
                     SessionDate = date,
+                    ScheduledDate = date,
                     StartDatetime = startUtc,
                     EndDatetime = endUtc,
                     Status = status,
                     MagicLinkToken = Guid.NewGuid(),
                     GoogleEventId = null,
-                    UserId = CurrentUserId,
+                    UserId = semester.UserId,
                     IsDeleted = false
                 });
             }
