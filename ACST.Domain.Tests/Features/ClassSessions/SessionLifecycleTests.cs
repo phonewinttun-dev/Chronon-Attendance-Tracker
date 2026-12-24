@@ -227,4 +227,21 @@ public sealed class SessionLifecycleTests : IAsyncLifetime
         Assert.Equal(isAccepted, create.IsSuccess);
         Assert.Equal(isAccepted, update.IsSuccess);
     }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    public async Task Dashboard_WarnsOnlyAfterSomethingIsMarked()
+    {
+        // Arrange
+        var analytics = new AnalyticsService(_context, TestUser.Accessor(1));
+
+        // Act
+        var unmarked = await analytics.GetDashboardSummaryAsync(_semesterId);
+        await _sessions.UpdateSessionStatusAsync(await IdOnAsync(Next.AddDays(-7)), new UpdateSessionStatusRequest { Status = "Absent" });
+        var absent = await analytics.GetDashboardSummaryAsync(_semesterId);
+
+        // Assert
+        Assert.Empty(unmarked.Data!.Warnings);
+        Assert.Single(absent.Data!.Warnings);
+    }
 }

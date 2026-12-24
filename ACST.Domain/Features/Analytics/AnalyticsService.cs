@@ -239,11 +239,11 @@ public sealed class AnalyticsService : IAnalyticsService
             int upcomingSessionsCount = stats?.UpcomingCount ?? 0;
 
             var warnings = new List<string>();
-            if (healthRate < 60)
+            if (valid > 0 && healthRate < 60)
             {
                 warnings.Add("Critical: Overall attendance is below 60%.");
             }
-            else if (healthRate < 75)
+            else if (valid > 0 && healthRate < 75)
             {
                 warnings.Add("Warning: Overall attendance is below 75%.");
             }
