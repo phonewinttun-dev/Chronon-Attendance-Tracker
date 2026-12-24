@@ -26,6 +26,7 @@ public sealed partial class ClassSessionService
             // }
 
             session.IsDeleted = true;
+            session.DeletedByUser = true;
             await _context.SaveChangesAsync(cancellationToken);
 
             /*

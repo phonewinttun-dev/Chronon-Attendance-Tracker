@@ -1,0 +1,62 @@
+using ACST.Database.ApplicationDbContextModels.Models;
+using ACST.Domain.DTOs.ClassSession;
+using ACST.Domain.DTOs.Holiday;
+using ACST.Domain.DTOs.RecurringSchedule;
+using ACST.Domain.Features.ClassSessions;
+using ACST.Domain.Features.GoogleCalendar;
+using ACST.Domain.Features.Holidays;
+using ACST.Domain.Features.RecurringSchedules;
+using ACST.Domain.Features.Semesters;
+using ACST.Shared;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace ACST.Domain.Tests.Features.ClassSessions;
+
+public sealed class SessionLifecyclePostgresTests : PostgresTestBase
+{
+    private static readonly DisabledGoogleCalendarService Calendar = new(NullLogger<DisabledGoogleCalendarService>.Instance);
+
+    private ClassSessionService Sessions(AppDbContext db) => new(db, Calendar, NullLogger<ClassSessionService>.Instance, httpContextAccessor: TestUser.Accessor(_userId));
+
+    // The semester runs from 5 January to 1 February 2026, which has four Mondays.
+    private async Task<long> AddMondayScheduleAsync()
+    {
+        await using var db = Db();
+        var schedule = new TblRecurringSchedule
+        {
+            Module = new TblModule { Name = "M", ModuleCode = "M", SemesterId = _semesterId, UserId = _userId },
+            SemesterId = _semesterId,
+            UserId = _userId,
+            DayOfWeek = 1,
+            StartTime = new(9, 0),
+            EndTime = new(10, 0),
+            IsActive = true
+        };
+        db.Add(schedule);
+        await db.SaveChangesAsync();
+        return schedule.Id;
+    }
+
+    private async Task<Result> GenerateAsync()
+    {
+        await using var db = Db();
+        return await Sessions(db).GenerateSessionsAsync(new GenerateSessionsRequest { SemesterId = _semesterId });
+    }
+
+    [PostgresFact]
+    public async Task Generate_SixCallsAtOnce_CreatesOneSetOfSessions()
+    {
+        // Arrange
+        await AddMondayScheduleAsync();
+
+        // Act
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => GenerateAsync()));
+
+        // Assert
+        Assert.All(results, result => Assert.True(result.IsSuccess || result.ErrorType == ErrorType.Conflict, result.Message));
+        await using var check = Db();
+        Assert.Equal(4, await check.TblSessions.CountAsync(s => !s.IsDeleted));
+    }
+}

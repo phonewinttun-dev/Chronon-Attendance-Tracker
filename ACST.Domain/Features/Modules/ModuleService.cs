@@ -334,9 +334,9 @@ public sealed class ModuleService : IModuleService
                 }, cancellationToken);
 
                 // NotFound only means there are no schedules to generate from.
-                if (generation.ErrorType == ErrorType.SystemError)
+                if (generation.IsFailure && generation.ErrorType != ErrorType.NotFound)
                 {
-                    return Result<ModuleDto>.SystemError(generation.Message);
+                    return Result<ModuleDto>.Failure(generation.Message, generation.ErrorType);
                 }
             }
         }
@@ -534,9 +534,9 @@ public sealed class ModuleService : IModuleService
             }, cancellationToken);
 
             // NotFound only means there are no schedules to generate from.
-            if (generation.ErrorType == ErrorType.SystemError)
+            if (generation.IsFailure && generation.ErrorType != ErrorType.NotFound)
             {
-                return Result<ModuleDto>.SystemError(generation.Message);
+                return Result<ModuleDto>.Failure(generation.Message, generation.ErrorType);
             }
         }
         // Combine attendance counting into a single query

@@ -166,6 +166,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.SemesterId, e.IsDeleted, e.SessionDate }, "ix_tblsession_semester_deleted_date");
 
+            entity.HasIndex(e => new { e.RecurringScheduleId, e.ScheduledDate }, "ux_tblsession_schedule_slot_active").IsUnique().HasFilter("(NOT \"IsDeleted\")");
+
             entity.Property(e => e.Id).UseIdentityAlwaysColumn();
             entity.Property(e => e.Status).HasDefaultValueSql("'Not Marked'::text");
             entity.Property(e => e.MagicLinkToken).HasDefaultValueSql("uuid_generate_v4()");

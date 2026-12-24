@@ -194,3 +194,24 @@ CREATE INDEX IF NOT EXISTS ix_tblsession_semester_deleted_date
 INSERT INTO public."TblRole" ("RoleName")
 SELECT name FROM (VALUES ('Admin'), ('User')) AS required(name)
 WHERE NOT EXISTS (SELECT 1 FROM public."TblRole" r WHERE r."RoleName" = name AND r."DeleteFlag" IS NOT TRUE);
+
+-- Migration: one active session per schedule slot
+-- ScheduledDate is the date the schedule created the session for. It stays the same when the user moves the session.
+ALTER TABLE public."TblSession"
+  ADD COLUMN IF NOT EXISTS "ScheduledDate" date,
+  ADD COLUMN IF NOT EXISTS "DeletedByUser" boolean NOT NULL DEFAULT false;
+UPDATE public."TblSession" SET "ScheduledDate" = "SessionDate" WHERE "ScheduledDate" IS NULL;
+ALTER TABLE public."TblSession" ALTER COLUMN "ScheduledDate" SET NOT NULL;
+
+-- Keep the marked copy, then the oldest. Hide the other copies.
+UPDATE public."TblSession" s SET "IsDeleted" = true
+FROM (
+  SELECT "Id", row_number() OVER (
+    PARTITION BY "RecurringScheduleId", "ScheduledDate"
+    ORDER BY ("Status" IN ('Present', 'Absent')) DESC, ("Status" = 'Cancelled') DESC, "Id") AS copy_number
+  FROM public."TblSession" WHERE NOT "IsDeleted"
+) ranked
+WHERE s."Id" = ranked."Id" AND ranked.copy_number > 1;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_tblsession_schedule_slot_active
+  ON public."TblSession" ("RecurringScheduleId", "ScheduledDate") WHERE NOT "IsDeleted";

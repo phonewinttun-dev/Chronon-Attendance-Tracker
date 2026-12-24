@@ -1,0 +1,166 @@
+using System.ComponentModel.DataAnnotations;
+using ACST.Database.ApplicationDbContextModels.Models;
+using ACST.Domain.DTOs.ClassSession;
+using ACST.Domain.DTOs.Holiday;
+using ACST.Domain.DTOs.Module;
+using ACST.Domain.DTOs.RecurringSchedule;
+using ACST.Domain.DTOs.Semester;
+using ACST.Domain.Features.Analytics;
+using ACST.Domain.Features.ClassSessions;
+using ACST.Domain.Features.GoogleCalendar;
+using ACST.Domain.Features.Holidays;
+using ACST.Domain.Features.Modules;
+using ACST.Domain.Features.RecurringSchedules;
+using ACST.Domain.Features.Semesters;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace ACST.Domain.Tests.Features.ClassSessions;
+
+public sealed class SessionLifecycleTests : IAsyncLifetime
+{
+    // The class meets three days from now, so no test depends on the time of day.
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(6.5));
+    private static readonly DateOnly Next = Today.AddDays(3);
+    private static readonly short OldDay = (short)Next.DayOfWeek;
+    private static readonly short NewDay = (short)Next.AddDays(1).DayOfWeek;
+
+    private readonly AppDbContext _context = new(new DbContextOptionsBuilder<AppDbContext>()
+        .UseInMemoryDatabase(Guid.NewGuid().ToString())
+        .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning)).Options);
+    private readonly ClassSessionService _sessions;
+    private readonly ModuleService _modules;
+    private readonly RecurringScheduleService _schedules;
+    private readonly HolidayService _holidays;
+    private readonly SemesterService _semesters;
+    private long _semesterId;
+    private long _moduleId;
+    private long _scheduleId;
+
+    public SessionLifecycleTests()
+    {
+        var user = TestUser.Accessor(1);
+        var calendar = new DisabledGoogleCalendarService(NullLogger<DisabledGoogleCalendarService>.Instance);
+        _sessions = new ClassSessionService(_context, calendar, NullLogger<ClassSessionService>.Instance, httpContextAccessor: user);
+        _modules = new ModuleService(_context, calendar, _sessions, user);
+        _schedules = new RecurringScheduleService(_context, _sessions, calendar, user);
+        _holidays = new HolidayService(_context, calendar);
+        _semesters = new SemesterService(_context, calendar, user);
+    }
+
+    // Creates sessions on Next -21, -14, -7, 0, +7, +14 and +21 days.
+    public async Task InitializeAsync()
+    {
+        _semesterId = (await _semesters.CreateSemesterAsync(new CreateSemesterRequest { Name = "S", StartDate = Next.AddDays(-21), EndDate = Next.AddDays(22) })).Data!.Id;
+        var module = await _modules.CreateModuleAsync(new CreateModuleRequest
+        {
+            Name = "M",
+            ModuleCode = "M",
+            SemesterId = _semesterId,
+            GenerateSessions = true,
+            Schedules = [new CreateRecurringScheduleRequest { DayOfWeek = OldDay, StartTime = new(9, 0), EndTime = new(10, 0) }]
+        });
+        _moduleId = module.Data!.Id;
+        _scheduleId = module.Data.Schedules.Single().Id;
+    }
+
+    public Task DisposeAsync() => _context.DisposeAsync().AsTask();
+
+    private Task<List<TblSession>> ActiveAsync() => _context.TblSessions.AsNoTracking().Where(s => !s.IsDeleted).OrderBy(s => s.SessionDate).ToListAsync();
+
+    private async Task<long> IdOnAsync(DateOnly date) => (await ActiveAsync()).Single(s => s.SessionDate == date).Id;
+
+    private Task GenerateAsync() => _sessions.GenerateSessionsAsync(new GenerateSessionsRequest { SemesterId = _semesterId });
+
+    private async Task MoveAsync(DateOnly from, DateOnly to)
+    {
+        var start = to.ToDateTime(new TimeOnly(3, 0), DateTimeKind.Utc);
+        var result = await _sessions.UpdateSessionAsync(await IdOnAsync(from), new UpdateClassSessionRequest
+        {
+            ModuleId = _moduleId,
+            SessionDate = to,
+            StartDatetime = start,
+            EndDatetime = start.AddHours(1),
+            Status = "Not Marked"
+        });
+        Assert.True(result.IsSuccess, result.Message);
+    }
+
+    private async Task SaveScheduleAsync(short dayOfWeek, bool throughModuleForm)
+    {
+        var schedule = new UpdateRecurringScheduleRequest { Id = _scheduleId, DayOfWeek = dayOfWeek, StartTime = new(9, 0), EndTime = new(10, 0) };
+        if (throughModuleForm)
+        {
+            var module = await _modules.UpdateModuleAsync(_moduleId, new UpdateModuleRequest { Name = "M", ModuleCode = "M", SemesterId = _semesterId, Schedules = [schedule] });
+            Assert.True(module.IsSuccess, module.Message);
+            return;
+        }
+
+        var result = await _schedules.UpdateScheduleAsync(_scheduleId, schedule);
+        Assert.True(result.IsSuccess, result.Message);
+    }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    public async Task Generate_AfterUserDeletesSession_DoesNotBringItBack()
+    {
+        // Arrange
+        await _sessions.DeleteSessionAsync(await IdOnAsync(Next));
+
+        // Act
+        await GenerateAsync();
+
+        // Assert
+        var dates = (await ActiveAsync()).Select(s => s.SessionDate).ToList();
+        Assert.Equal(6, dates.Count);
+        Assert.DoesNotContain(Next, dates);
+    }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    public async Task Generate_AfterUserMovesSession_DoesNotCreateTheOldDateAgain()
+    {
+        // Arrange
+        await MoveAsync(Next, Next.AddDays(2));
+
+        // Act
+        await GenerateAsync();
+
+        // Assert
+        var dates = (await ActiveAsync()).Select(s => s.SessionDate).ToList();
+        Assert.Equal(7, dates.Count);
+        Assert.DoesNotContain(Next, dates);
+        Assert.Contains(Next.AddDays(2), dates);
+    }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    public async Task Generate_AfterSemesterStartsEarlier_FillsTheNewPastDates()
+    {
+        // Arrange
+        await _semesters.UpdateSemesterAsync(_semesterId, new UpdateSemesterRequest { Name = "S", StartDate = Next.AddDays(-28), EndDate = Next.AddDays(22) });
+
+        // Act
+        await GenerateAsync();
+
+        // Assert
+        Assert.Contains(Next.AddDays(-28), (await ActiveAsync()).Select(s => s.SessionDate));
+    }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    public async Task SaveModule_WithoutScheduleChange_KeepsManualSessionEdits()
+    {
+        // Arrange
+        await MoveAsync(Next, Next.AddDays(2));
+        var before = (await ActiveAsync()).Select(s => (s.Id, s.SessionDate)).ToList();
+
+        // Act
+        await SaveScheduleAsync(OldDay, throughModuleForm: true);
+
+        // Assert
+        Assert.Equal(before, (await ActiveAsync()).Select(s => (s.Id, s.SessionDate)));
+    }
+}

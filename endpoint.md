@@ -76,7 +76,7 @@ This document lists all of the HTTP endpoints defined within the project, detail
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `api/ClassSessions` | `Get` | `Permissions.ClassSessions.View` | Retrieves a list of class sessions matching query filters. |
 | `GET` | `api/ClassSessions/{id}` | `GetById` | `Permissions.ClassSessions.View` | Retrieves a specific class session by its unique ID. |
-| `POST` | `api/ClassSessions/generate` | `Generate` | `Permissions.ClassSessions.Manage` | Generates recurring class sessions based on a range and schedule. |
+| `POST` | `api/ClassSessions/generate` | `Generate` | `Permissions.ClassSessions.Manage` | Generates recurring class sessions based on a range and schedule. Sessions that the user moved or deleted are not created again. |
 | `PATCH` | `api/ClassSessions/{id}/status` | `UpdateStatus` | `Permissions.ClassSessions.Manage` | Updates the status of a specific class session. |
 | `PATCH` | `api/ClassSessions/bulk-status` | `BulkUpdateStatus` | `Permissions.ClassSessions.Manage` | Bulk updates the status of multiple class sessions. |
 | `PUT` | `api/ClassSessions/{id}` | `Update` | `Permissions.ClassSessions.Manage` | Replaces/updates details of an existing class session. |
