@@ -185,4 +185,28 @@ public sealed class SessionLifecycleTests : IAsyncLifetime
         // Assert
         Assert.Equal(before, (await ActiveAsync()).Select(s => (s.Id, s.SessionDate)));
     }
+
+    [Theory]
+    [Trait("Category", "critical-path")]
+    [InlineData("Not Marked", "Holiday", "Not Marked")]
+    [InlineData("Present", "Present", "Present")]
+    [InlineData("Absent", "Absent", "Absent")]
+    [InlineData("Cancelled", "Cancelled", "Cancelled")]
+    public async Task Holiday_CreateThenDelete_ChangesOnlyUnmarkedSessions(string status, string duringHoliday, string afterDelete)
+    {
+        // Arrange
+        var id = await IdOnAsync(Next);
+        await _sessions.UpdateSessionStatusAsync(id, new UpdateSessionStatusRequest { Status = status });
+
+        // Act
+        var holiday = await _holidays.CreateHolidayAsync(new CreateHolidayRequest { Name = "H", HolidayDate = Next });
+        var during = await ActiveAsync();
+        await _holidays.DeleteHolidayAsync(holiday.Data!.Id);
+        var after = await ActiveAsync();
+
+        // Assert
+        Assert.Equal(duringHoliday, during.Single(s => s.Id == id).Status);
+        Assert.All(during.Where(s => s.Id != id), s => Assert.Equal("Not Marked", s.Status));
+        Assert.Equal(afterDelete, after.Single(s => s.Id == id).Status);
+    }
 }

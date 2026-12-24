@@ -195,7 +195,11 @@ INSERT INTO public."TblRole" ("RoleName")
 SELECT name FROM (VALUES ('Admin'), ('User')) AS required(name)
 WHERE NOT EXISTS (SELECT 1 FROM public."TblRole" r WHERE r."RoleName" = name AND r."DeleteFlag" IS NOT TRUE);
 
--- Migration: one active session per schedule slot
+-- Migration: one active holiday per date, and one active session per schedule slot
+ALTER TABLE public."TblHoliday" DROP CONSTRAINT IF EXISTS holidays_holiday_date_key;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_tblholiday_date_active
+  ON public."TblHoliday" ("holiday_date") WHERE NOT "is_deleted";
+
 -- ScheduledDate is the date the schedule created the session for. It stays the same when the user moves the session.
 ALTER TABLE public."TblSession"
   ADD COLUMN IF NOT EXISTS "ScheduledDate" date,

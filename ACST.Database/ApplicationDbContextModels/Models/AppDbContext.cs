@@ -44,7 +44,7 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("TblHoliday");
 
-            entity.HasIndex(e => e.HolidayDate, "holidays_holiday_date_key").IsUnique();
+            entity.HasIndex(e => e.HolidayDate, "ux_tblholiday_date_active").IsUnique().HasFilter("(NOT is_deleted)");
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CreatedAt)

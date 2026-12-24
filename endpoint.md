@@ -118,9 +118,9 @@ This document lists all of the HTTP endpoints defined within the project, detail
 | HTTP Verb | Route | Method | Required Permission | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `api/Holidays` | `GetAll` | `Permissions.Holidays.View` | Retrieves a paginated list of configured holidays. |
-| `POST` | `api/Holidays` | `Create` | `Permissions.Holidays.Manage` | Creates a new holiday entry. |
-| `POST` | `api/Holidays/import-google` | `ImportGoogleHolidays` | `Permissions.Holidays.Manage` | Imports holidays from Google Calendar. |
-| `DELETE` | `api/Holidays/{id}` | `Delete` | `Permissions.Holidays.Manage` | Deletes a holiday by its unique ID. |
+| `POST` | `api/Holidays` | `Create` | `Permissions.Holidays.Manage` | Creates a new holiday entry and changes `Not Marked` sessions on that date to `Holiday`, for all users. |
+| `POST` | `api/Holidays/import-google` | `ImportGoogleHolidays` | `Permissions.Holidays.Manage` | Imports holidays from Google Calendar and changes `Not Marked` sessions on those dates to `Holiday`. |
+| `DELETE` | `api/Holidays/{id}` | `Delete` | `Permissions.Holidays.Manage` | Deletes a holiday by its unique ID and changes `Holiday` sessions on that date back to `Not Marked`. |
 
 ---
 
