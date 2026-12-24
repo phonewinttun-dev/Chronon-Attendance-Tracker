@@ -209,4 +209,22 @@ public sealed class SessionLifecycleTests : IAsyncLifetime
         Assert.All(during.Where(s => s.Id != id), s => Assert.Equal("Not Marked", s.Status));
         Assert.Equal(afterDelete, after.Single(s => s.Id == id).Status);
     }
+
+    [Theory]
+    [Trait("Category", "boundary")]
+    [InlineData(366, true)]
+    [InlineData(367, false)]
+    public async Task Semester_LengthLimit_AppliesToCreateAndUpdate(int days, bool isAccepted)
+    {
+        // Arrange
+        var start = new DateOnly(2026, 1, 1);
+
+        // Act
+        var create = await _semesters.CreateSemesterAsync(new CreateSemesterRequest { Name = "Long", StartDate = start, EndDate = start.AddDays(days) });
+        var update = await _semesters.UpdateSemesterAsync(_semesterId, new UpdateSemesterRequest { Name = "S", StartDate = start, EndDate = start.AddDays(days) });
+
+        // Assert
+        Assert.Equal(isAccepted, create.IsSuccess);
+        Assert.Equal(isAccepted, update.IsSuccess);
+    }
 }

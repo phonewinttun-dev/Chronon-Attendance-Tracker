@@ -128,4 +128,23 @@ public sealed class SessionLifecyclePostgresTests : PostgresTestBase
         Assert.Contains(active, s => s.StartDatetime > now);
         Assert.Contains(active, s => s.SessionDate.DayOfWeek == DayOfWeek.Monday);
     }
+
+    [PostgresFact]
+    public async Task DeleteSemester_FailureHalfway_LeavesEverythingUnchanged()
+    {
+        // Arrange
+        await AddMondayScheduleAsync();
+        await GenerateAsync();
+        await using var db = Db(new FailOnce(new InvalidOperationException("boom")));
+
+        // Act
+        var result = await new SemesterService(db, Calendar, TestUser.Accessor(_userId)).DeleteSemesterAsync(_semesterId);
+
+        // Assert
+        Assert.Equal(ErrorType.SystemError, result.ErrorType);
+        await using var check = Db();
+        Assert.False((await check.TblSemesters.SingleAsync()).IsDeleted);
+        Assert.False((await check.TblModules.SingleAsync()).IsDeleted);
+        Assert.Equal(4, await check.TblSessions.CountAsync(s => !s.IsDeleted));
+    }
 }
