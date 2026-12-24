@@ -90,7 +90,7 @@ public sealed class AuthService : IAuthService
         var userToken = await _context.TblUsertokens
             .Include(ut => ut.User!)
             .ThenInclude(u => u.Role)
-            .FirstOrDefaultAsync(ut => (ut.RefreshToken == hashedIncomingToken || ut.RefreshToken == request.RefreshToken) && ut.DeleteFlag != true, cancellationToken);
+            .FirstOrDefaultAsync(ut => ut.RefreshToken == hashedIncomingToken && ut.DeleteFlag != true, cancellationToken);
 
         if (userToken == null || userToken.IsRevoked == true || userToken.ExpiresAt < DateTime.UtcNow || userToken.User == null || userToken.User.DeleteFlag == true)
         {

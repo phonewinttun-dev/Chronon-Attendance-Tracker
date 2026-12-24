@@ -77,6 +77,27 @@ public class AuthServiceTests
     [Fact]
     [Trait("Category", "negative")]
     [Trait("Category", "security")]
+    public async Task RefreshTokenAsync_AcceptsTokenButNotItsStoredHash()
+    {
+        // Arrange
+        var user = new TblUser { Email = "refresh@example.com", IsEmailVerified = true, DeleteFlag = false };
+        _context.TblUsers.Add(user);
+        await _context.SaveChangesAsync();
+        var session = await _service.CreateSessionAsync(user);
+        var storedHash = (await _context.TblUsertokens.SingleAsync()).RefreshToken;
+
+        // Act
+        var withHash = await _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = storedHash });
+        var withToken = await _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = session.Data!.RefreshToken });
+
+        // Assert
+        Assert.True(withHash.IsFailure);
+        Assert.True(withToken.IsSuccess, withToken.Message);
+    }
+
+    [Fact]
+    [Trait("Category", "negative")]
+    [Trait("Category", "security")]
     public async Task LoginAsync_UnverifiedUser_ReturnsEmailNotVerifiedFailure()
     {
         // Arrange
