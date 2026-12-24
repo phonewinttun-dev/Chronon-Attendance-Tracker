@@ -41,4 +41,23 @@ public sealed partial class ClassSessionService
             return Result.SystemError("Failed to generate sessions due to an unexpected error.");
         }
     }
+
+    public async Task<Result> RebuildFutureSessionsAsync(
+        long semesterId,
+        long moduleId,
+        IReadOnlyCollection<long> scheduleIds,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var futureSessions = await _context.TblSessions
+            .Where(s => scheduleIds.Contains(s.RecurringScheduleId) && !s.IsDeleted && s.StartDatetime > now && (s.Status == "Not Marked" || s.Status == "Holiday"))
+            .ToListAsync(cancellationToken);
+        foreach (var session in futureSessions)
+        {
+            session.IsDeleted = true;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return await GenerateSessionsAsync(new GenerateSessionsRequest { SemesterId = semesterId, ModuleId = moduleId }, cancellationToken);
+    }
 }

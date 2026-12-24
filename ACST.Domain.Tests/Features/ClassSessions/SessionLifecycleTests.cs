@@ -149,6 +149,28 @@ public sealed class SessionLifecycleTests : IAsyncLifetime
         Assert.Contains(Next.AddDays(-28), (await ActiveAsync()).Select(s => s.SessionDate));
     }
 
+    [Theory]
+    [Trait("Category", "critical-path")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChangeWeekday_MovesOnlyFutureUnmarkedSessions(bool throughModuleForm)
+    {
+        // Arrange
+        await _sessions.UpdateSessionStatusAsync(await IdOnAsync(Next.AddDays(7)), new UpdateSessionStatusRequest { Status = "Present" });
+
+        // Act
+        await SaveScheduleAsync(NewDay, throughModuleForm);
+        await GenerateAsync();
+
+        // Assert
+        DateOnly[] expected =
+        [
+            Next.AddDays(-21), Next.AddDays(-14), Next.AddDays(-7),
+            Next.AddDays(1), Next.AddDays(7), Next.AddDays(8), Next.AddDays(15), Next.AddDays(22)
+        ];
+        Assert.Equal(expected, (await ActiveAsync()).Select(s => s.SessionDate));
+    }
+
     [Fact]
     [Trait("Category", "positive")]
     public async Task SaveModule_WithoutScheduleChange_KeepsManualSessionEdits()

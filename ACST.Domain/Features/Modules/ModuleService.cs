@@ -459,6 +459,7 @@ public sealed class ModuleService : IModuleService
             .Where(s => s.ModuleId == id && !s.IsDeleted)
             .ToListAsync(cancellationToken);
 
+        var changedScheduleIds = new List<long>();
         if (request.Schedules != null)
         {
             var requestScheduleIds = request.Schedules
@@ -480,7 +481,7 @@ public sealed class ModuleService : IModuleService
                 }
 
                 var associatedSessions = await _context.TblSessions
-                    .Where(s => toDeleteIds.Contains(s.RecurringScheduleId) && !s.IsDeleted && s.StartDatetime >= DateTime.UtcNow && s.Status == "Not Marked")
+                    .Where(s => toDeleteIds.Contains(s.RecurringScheduleId) && !s.IsDeleted && s.StartDatetime >= DateTime.UtcNow && (s.Status == "Not Marked" || s.Status == "Holiday"))
                     .ToListAsync(cancellationToken);
                 foreach (var session in associatedSessions)
                 {
@@ -495,6 +496,13 @@ public sealed class ModuleService : IModuleService
                     var existing = existingSchedules.FirstOrDefault(s => s.Id == schedReq.Id.Value);
                     if (existing != null)
                     {
+                        if (existing.SemesterId != request.SemesterId || existing.DayOfWeek != schedReq.DayOfWeek ||
+                            existing.StartTime != schedReq.StartTime || existing.EndTime != schedReq.EndTime ||
+                            existing.EffectiveStartDate != schedReq.EffectiveStartDate || existing.EffectiveEndDate != schedReq.EffectiveEndDate)
+                        {
+                            changedScheduleIds.Add(existing.Id);
+                        }
+
                         existing.SemesterId = request.SemesterId ?? 0;
                         existing.DayOfWeek = schedReq.DayOfWeek;
                         existing.StartTime = schedReq.StartTime;
@@ -527,14 +535,13 @@ public sealed class ModuleService : IModuleService
         await _context.SaveChangesAsync(cancellationToken);
         if (request.Schedules != null && request.SemesterId is long validSemesterId)
         {
-            var generation = await _classSessionService.GenerateSessionsAsync(new GenerateSessionsRequest
-            {
-                SemesterId = validSemesterId,
-                ModuleId = id
-            }, cancellationToken);
+            // The form sends every schedule on each save. Rebuild only the changed ones, to keep manual session edits.
+            var generation = changedScheduleIds.Count > 0
+                ? await _classSessionService.RebuildFutureSessionsAsync(validSemesterId, id, changedScheduleIds, cancellationToken)
+                : await _classSessionService.GenerateSessionsAsync(new GenerateSessionsRequest { SemesterId = validSemesterId, ModuleId = id }, cancellationToken);
 
-            // NotFound only means there are no schedules to generate from.
-            if (generation.IsFailure && generation.ErrorType != ErrorType.NotFound)
+            // Without changed schedules, NotFound only means there are no schedules to generate from.
+            if (generation.IsFailure && (changedScheduleIds.Count > 0 || generation.ErrorType != ErrorType.NotFound))
             {
                 return Result<ModuleDto>.Failure(generation.Message, generation.ErrorType);
             }

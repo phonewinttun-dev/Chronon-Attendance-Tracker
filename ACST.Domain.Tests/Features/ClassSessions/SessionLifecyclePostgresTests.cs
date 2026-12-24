@@ -59,4 +59,30 @@ public sealed class SessionLifecyclePostgresTests : PostgresTestBase
         await using var check = Db();
         Assert.Equal(4, await check.TblSessions.CountAsync(s => !s.IsDeleted));
     }
+
+    [PostgresFact]
+    public async Task UpdateSchedule_NewWeekday_WorksWithRetryStrategyAndKeepsPastSessions()
+    {
+        // Arrange
+        var scheduleId = await AddMondayScheduleAsync();
+        await using var db = Db();
+        var semester = await db.TblSemesters.SingleAsync();
+        semester.EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+        semester.StartDate = semester.EndDate.AddDays(-60);
+        await db.SaveChangesAsync();
+        await GenerateAsync();
+        var service = new RecurringScheduleService(db, Sessions(db), Calendar, TestUser.Accessor(_userId));
+
+        // Act
+        var result = await service.UpdateScheduleAsync(scheduleId, new UpdateRecurringScheduleRequest { DayOfWeek = 2, StartTime = new(9, 0), EndTime = new(10, 0) });
+
+        // Assert
+        Assert.True(result.IsSuccess, result.Message);
+        await using var check = Db();
+        var now = DateTime.UtcNow;
+        var active = await check.TblSessions.Where(s => !s.IsDeleted).ToListAsync();
+        Assert.All(active.Where(s => s.StartDatetime > now), s => Assert.Equal(DayOfWeek.Tuesday, s.SessionDate.DayOfWeek));
+        Assert.Contains(active, s => s.StartDatetime > now);
+        Assert.Contains(active, s => s.SessionDate.DayOfWeek == DayOfWeek.Monday);
+    }
 }

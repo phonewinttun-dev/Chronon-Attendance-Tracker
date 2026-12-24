@@ -743,6 +743,9 @@ public class ModuleServiceTests
             return Task.FromResult(Result.Success("Fake sessions generated."));
         }
 
+        public Task<Result> RebuildFutureSessionsAsync(long semesterId, long moduleId, IReadOnlyCollection<long> scheduleIds, CancellationToken cancellationToken = default) =>
+            GenerateSessionsAsync(new GenerateSessionsRequest { SemesterId = semesterId, ModuleId = moduleId }, cancellationToken);
+
         public Task<Result> UpdateSessionStatusAsync(long id, UpdateSessionStatusRequest request, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Result.Success("Fake status updated."));
