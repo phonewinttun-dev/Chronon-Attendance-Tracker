@@ -41,7 +41,8 @@ builder.Services.AddHttpClient("ChrononApi", client =>
 builder.Services.AddScoped(sp =>
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("ChrononApi"));
 
-builder.Services.AddScoped<AuthStateService>();
+// One copy for the app: IHttpClientFactory creates its handlers in a separate scope.
+builder.Services.AddSingleton<AuthStateService>();
 builder.Services.AddScoped<IToastService, ToastService>();
 
 await builder.Build().RunAsync();

@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject AuthStateService AuthState
 @inject NavigationManager Navigation
+@inject HttpClient Http
 
 @{
     var isAuthPage = IsAuthRoute(Navigation.Uri, includeNotFoundForGuests: true);
@@ -231,11 +232,17 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        AuthState.OnChange += StateHasChanged;
+        AuthState.OnChange += OnAuthStateChanged;
         Navigation.LocationChanged += OnLocationChanged;
         await AuthState.InitializeAsync();
         _initialized = true;
         CheckAuthentication();
+    }
+
+    private void OnAuthStateChanged()
+    {
+        CheckAuthentication();
+        StateHasChanged();
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -298,7 +305,7 @@ else
 
     public void Dispose()
     {
-        AuthState.OnChange -= StateHasChanged;
+        AuthState.OnChange -= OnAuthStateChanged;
         Navigation.LocationChanged -= OnLocationChanged;
     }
 
@@ -315,8 +322,22 @@ else
     private async Task ConfirmLogout()
     {
         _showSignOutDialog = false;
-        await AuthState.LogoutAsync();
+        var refreshToken = await AuthState.LogoutAsync();
         Navigation.NavigateTo("login");
+
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            return;
+        }
+
+        try
+        {
+            using var response = await Http.PostAsJsonAsync("api/Auth/logout", new { refreshToken });
+        }
+        catch (Exception)
+        {
+            // Already signed out in this browser. The token still expires on the server by itself.
+        }
     }
 
     private void ToggleSidebar()

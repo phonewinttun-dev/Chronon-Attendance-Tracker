@@ -2,23 +2,19 @@ using System;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Net.Sockets;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.JSInterop;
-using ACST.WebApp.Models;
 
 namespace ACST.WebApp.Services
 {
     public sealed class CustomAuthorizationHandler : DelegatingHandler
     {
-        private readonly IJSRuntime _js;
         private readonly AuthStateService _authState;
 
-        public CustomAuthorizationHandler(IJSRuntime js, AuthStateService authState)
+        public CustomAuthorizationHandler(AuthStateService authState)
         {
-            _js = js;
             _authState = authState;
         }
 
@@ -26,23 +22,15 @@ namespace ACST.WebApp.Services
         {
             try
             {
-                var token = _authState.CurrentUser?.AccessToken;
-
-                if (string.IsNullOrEmpty(token))
+                // The renewal must finish even if this request is cancelled, or the new refresh token would be lost.
+                var token = await _authState.GetAccessTokenAsync(async refreshToken =>
                 {
-                    string? json = null;
-                    try { json = await _js.InvokeAsync<string?>("localStorage.getItem", "chronon_auth_session"); } catch { }
-                    if (string.IsNullOrEmpty(json))
+                    using var refreshRequest = new HttpRequestMessage(HttpMethod.Post, new Uri(request.RequestUri!, "/api/Auth/refresh-token"))
                     {
-                        try { json = await _js.InvokeAsync<string?>("sessionStorage.getItem", "chronon_auth_session"); } catch { }
-                    }
-
-                    if (!string.IsNullOrEmpty(json))
-                    {
-                        var session = JsonSerializer.Deserialize<LoginResponseDto>(json);
-                        token = session?.AccessToken;
-                    }
-                }
+                        Content = JsonContent.Create(new { refreshToken })
+                    };
+                    return await SendWithFallbackAsync(refreshRequest, CancellationToken.None);
+                }, cancellationToken);
 
                 if (!string.IsNullOrEmpty(token))
                 {
@@ -54,6 +42,11 @@ namespace ACST.WebApp.Services
                 Console.WriteLine($"[CustomAuthorizationHandler] Warning: Could not retrieve auth session token: {ex.Message}");
             }
 
+            return await SendWithFallbackAsync(request, cancellationToken);
+        }
+
+        private async Task<HttpResponseMessage> SendWithFallbackAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
             try
             {
                 return await base.SendAsync(request, cancellationToken);

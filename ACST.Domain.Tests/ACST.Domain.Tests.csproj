@@ -28,6 +28,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\ACST.WebApp\Models\DTOs.cs" Link="WebApp\DTOs.cs" />
+    <Compile Include="..\ACST.WebApp\Services\AuthStateService.cs" Link="WebApp\AuthStateService.cs" />
+    <Compile Include="..\ACST.WebApp\Services\CustomAuthorizationHandler.cs" Link="WebApp\CustomAuthorizationHandler.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\db.sql" Link="db.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
