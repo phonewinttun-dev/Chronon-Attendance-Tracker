@@ -1,0 +1,54 @@
+@implements IDisposable
+
+<div class="relative w-full" @onkeydown="HandleKeyDownAsync">
+    <div class="flex items-center h-9 bg-card border-2 @(HasError ? "border-destructive focus-within:ring-destructive" : "border-border focus-within:ring-primary") rounded-lg shadow-neo-sm focus-within:ring-2 overflow-hidden transition-all">
+        <input type="time"
+               id="@Id"
+               class="w-full min-w-0 px-2.5 py-1.5 bg-transparent text-foreground text-xs font-mono font-bold focus:outline-none"
+               aria-label="@AriaLabel"
+               aria-invalid="@(HasError ? "true" : "false")"
+               @bind:get="TypedValue"
+               @bind:set="SetTypedValueAsync" />
+        <button type="button"
+                @ref="_toggleButton"
+                class="px-3 h-full bg-muted/40 hover:bg-primary hover:text-black text-foreground transition-colors border-l-2 border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary cursor-pointer"
+                aria-label="@($"Choose {AriaLabel.ToLowerInvariant()}")"
+                aria-haspopup="dialog"
+                aria-expanded="@(_isOpen ? "true" : "false")"
+                @onclick="Toggle">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+        </button>
+    </div>
+
+    @if (_isOpen)
+    {
+        <div class="fixed inset-0 z-40 bg-transparent" @onclick="Close" aria-hidden="true"></div>
+
+        <div role="dialog"
+             aria-label="@AriaLabel"
+             class="@(IsCentered ? "fixed inset-0 m-auto h-fit" : "absolute left-0 mt-1") w-60 z-50 p-3 space-y-3 bg-card text-card-foreground border-2 border-border rounded-xl shadow-neo-lg">
+            <div role="group" aria-label="Hour">
+                <div class="mb-1 text-[11px] font-mono font-bold text-muted-foreground uppercase" aria-hidden="true">Hour</div>
+                <div class="grid grid-cols-4 gap-1">
+                    @foreach (var hour in Hours)
+                    {
+                        <button type="button" class="@GetOptionClass(hour == SelectedHour)" aria-pressed="@(hour == SelectedHour ? "true" : "false")" @onclick="() => SelectHourAsync(hour)">@hour.ToString("00")</button>
+                    }
+                </div>
+            </div>
+            <div role="group" aria-label="Minute">
+                <div class="mb-1 text-[11px] font-mono font-bold text-muted-foreground uppercase" aria-hidden="true">Minute</div>
+                <div class="grid grid-cols-4 gap-1">
+                    @foreach (var minute in Minutes)
+                    {
+                        <button type="button" class="@GetOptionClass(minute == Value.Minute)" aria-pressed="@(minute == Value.Minute ? "true" : "false")" @onclick="() => SelectMinuteAsync(minute)">@minute.ToString("00")</button>
+                    }
+                </div>
+            </div>
+            <div role="group" aria-label="AM or PM" class="grid grid-cols-2 gap-1">
+                <button type="button" class="@GetOptionClass(!IsAfternoon)" aria-pressed="@(!IsAfternoon ? "true" : "false")" @onclick="() => SelectPeriodAsync(false)">AM</button>
+                <button type="button" class="@GetOptionClass(IsAfternoon)" aria-pressed="@(IsAfternoon ? "true" : "false")" @onclick="() => SelectPeriodAsync(true)">PM</button>
+            </div>
+        </div>
+    }
+</div>

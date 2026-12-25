@@ -2,7 +2,7 @@
 module.exports = {
   content: [
     "./Pages/**/*.razor",
-    "./Components/**/*.razor",
+    "./Components/**/*.{razor,razor.cs}",
     "./Layout/**/*.razor",
     "./wwwroot/index.html"
   ],
