@@ -92,7 +92,7 @@ else
                             <p id="create-role-desc" class="text-xs text-muted-foreground font-mono">Define a new access role for system users.</p>
                         </div>
                     </div>
-                    <button @onclick="ToggleCreateRoleModal" aria-label="Close modal" class="text-muted-foreground hover:text-foreground text-xl font-black cursor-pointer rounded">Ã—</button>
+                    <button @onclick="ToggleCreateRoleModal" aria-label="Close modal" class="text-muted-foreground hover:text-foreground text-xl font-black cursor-pointer rounded">×</button>
                 </div>
                 
                 <div class="space-y-4">
@@ -150,7 +150,7 @@ else
                     </div>
                     @if (!string.IsNullOrEmpty(_roleSearchTerm))
                     {
-                        <button class="absolute inset-y-0 right-0 pr-2 flex items-center text-muted-foreground hover:text-foreground text-xs font-black cursor-pointer" @onclick="() => _roleSearchTerm = string.Empty">Ã—</button>
+                        <button class="absolute inset-y-0 right-0 pr-2 flex items-center text-muted-foreground hover:text-foreground text-xs font-black cursor-pointer" @onclick="() => _roleSearchTerm = string.Empty">×</button>
                     }
                 </div>
 
@@ -268,7 +268,7 @@ else
                         </div>
                         @if (!string.IsNullOrEmpty(_permissionSearchTerm))
                         {
-                            <button class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground text-xs font-black cursor-pointer" @onclick="() => _permissionSearchTerm = string.Empty">Ã—</button>
+                            <button class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground text-xs font-black cursor-pointer" @onclick="() => _permissionSearchTerm = string.Empty">×</button>
                         }
                     </div>
 

@@ -32,7 +32,7 @@
 
             <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t-2 border-border">
                 <button type="button"
-                        class="px-4 py-2 text-xs font-mono font-bold rounded-lg border-2 border-border bg-card text-foreground hover:bg-muted transition-colors"
+                        class="neo-btn bg-card text-foreground hover:bg-muted px-4 py-2 rounded-lg text-xs font-mono font-bold"
                         disabled="@IsBusy"
                         @onclick="OnCancel">
                     @CancelText
@@ -40,14 +40,14 @@
                 @if (!string.IsNullOrWhiteSpace(SecondaryText))
                 {
                     <button type="button"
-                            class="px-4 py-2 text-xs font-mono font-bold rounded-lg border-2 border-border bg-card text-foreground hover:bg-muted transition-colors"
+                            class="neo-btn bg-card text-foreground hover:bg-muted px-4 py-2 rounded-lg text-xs font-mono font-bold"
                             disabled="@IsBusy"
                             @onclick="OnSecondary">
                         @SecondaryText
                     </button>
                 }
                 <button type="button"
-                        class="px-4 py-2 text-xs font-mono font-bold rounded-lg border-2 border-black shadow-neo-sm transition-all disabled:opacity-60 @(IsDestructive ? "bg-destructive text-destructive-foreground hover:opacity-90" : "bg-primary text-black hover:opacity-90")"
+                        class="@(IsDestructive ? "neo-btn-destructive" : "neo-btn-primary") px-4 py-2 rounded-lg text-xs font-mono font-bold"
                         disabled="@IsBusy"
                         @onclick="OnConfirm">
                     @(IsBusy ? "Processing..." : ConfirmText)

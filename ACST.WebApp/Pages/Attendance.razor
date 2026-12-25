@@ -164,7 +164,7 @@ else
                                 <div class="text-[10px] text-muted-foreground font-mono font-bold mt-0.5">@session.ModuleCode</div>
                             </td>
                             <td class="px-4 py-3.5 font-mono text-xs text-muted-foreground font-bold">
-                                @((session.StartDatetime + MyanmarOffset).ToString("hh:mm tt")) â€“ @((session.EndDatetime + MyanmarOffset).ToString("hh:mm tt"))
+                                @((session.StartDatetime + MyanmarOffset).ToString("hh:mm tt")) – @((session.EndDatetime + MyanmarOffset).ToString("hh:mm tt"))
                             </td>
                             <td class="px-4 py-3.5 text-center">
                                 <span class="px-3 py-1 rounded-md text-xs font-black font-mono border-2 @GetBadgeClass(session.Status)">
@@ -242,7 +242,7 @@ else
     </p>
     <div class="flex items-center gap-2.5 p-3 bg-muted/30 border-2 border-border rounded-xl">
         <span class="px-3 py-1 rounded-md text-xs font-black font-mono border-2 @GetBadgeClass(_pendingStatus)">@_pendingStatus</span>
-        <span class="text-xs text-muted-foreground font-mono">â†’ Applied to all selected sessions</span>
+        <span class="text-xs text-muted-foreground font-mono">→ Applied to all selected sessions</span>
     </div>
 </ConfirmDialog>
 

@@ -23,7 +23,7 @@
             }
         </h1>
         <p class="text-xs text-muted-foreground font-mono mt-1">
-            @(ModuleId.HasValue && _selectedModule != null ? $"{_selectedModule.ModuleCode} â€¢ {_selectedModule.TeacherName}" : "Select a module to view sessions")
+            @(ModuleId.HasValue && _selectedModule != null ? $"{_selectedModule.ModuleCode} • {_selectedModule.TeacherName}" : "Select a module to view sessions")
         </p>
     </div>
     @if (ModuleId.HasValue)
