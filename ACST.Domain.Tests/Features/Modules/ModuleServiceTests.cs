@@ -675,12 +675,78 @@ public class ModuleServiceTests
     public async Task GetAllModulesAsync_WhenNoModulesExist_ShouldReturnSuccessWithEmptyList()
     {
         // Act
-        var result = await _service.GetAllModulesAsync(new PaginationRequest());
+        var result = await _service.GetAllModulesAsync(new GetModulesRequest());
 
         // Assert
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Data!.Data);
         Assert.Equal(0, result.Data!.Pagination.TotalCount);
+    }
+
+    [Theory]
+    [InlineData("database")]
+    [InlineData("is-202")]
+    [InlineData(" khin ")]
+    [Trait("Category", "positive")]
+    [Trait("Category", "critical-path")]
+    public async Task GetAllModulesAsync_WithSearch_ReturnsMatchWithSchedulesAndAttendance(string search)
+    {
+        // Arrange: the edit form deletes any schedule missing from this result, so a search must return them all.
+        var semester = new TblSemester { Name = "Sem-VI", StartDate = new DateOnly(2026, 1, 1), EndDate = new DateOnly(2026, 5, 1) };
+        var match = new TblModule { Name = "Database Management", ModuleCode = "IS-202", TeacherName = "Daw Khin", Semester = semester };
+        var other = new TblModule { Name = "Operating Systems", ModuleCode = "CS-401", TeacherName = "Daw Aye", Semester = semester };
+        _context.TblModules.AddRange(match, other);
+        await _context.SaveChangesAsync();
+
+        var monday = new TblRecurringSchedule { ModuleId = match.Id, SemesterId = semester.Id, DayOfWeek = 1, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 0), IsActive = true };
+        var friday = new TblRecurringSchedule { ModuleId = match.Id, SemesterId = semester.Id, DayOfWeek = 5, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 0), IsActive = true };
+        _context.TblRecurringSchedules.AddRange(monday, friday);
+        _context.TblSessions.Add(new TblSession
+        {
+            ModuleId = match.Id,
+            SemesterId = semester.Id,
+            RecurringSchedule = monday,
+            SessionDate = new DateOnly(2026, 1, 5),
+            StartDatetime = new DateTime(2026, 1, 5, 2, 30, 0, DateTimeKind.Utc),
+            EndDatetime = new DateTime(2026, 1, 5, 3, 30, 0, DateTimeKind.Utc),
+            Status = "Present"
+        });
+        await _context.SaveChangesAsync();
+
+        // Act
+        var result = await _service.GetAllModulesAsync(new GetModulesRequest { Search = search });
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        var module = Assert.Single(result.Data!.Data);
+        Assert.Equal(match.Id, module.Id);
+        Assert.Equal([monday.Id, friday.Id], module.Schedules.Select(s => s.Id).Order());
+        Assert.Equal(1, module.PresentSessions);
+        Assert.Equal(100, module.AttendanceRate);
+    }
+
+    [Fact]
+    [Trait("Category", "positive")]
+    [Trait("Category", "boundary")]
+    public async Task GetAllModulesAsync_WithSearchAndSemester_CountsOnlyModulesMatchingBoth()
+    {
+        // Arrange
+        var first = new TblSemester { Name = "Semester 1", StartDate = new DateOnly(2026, 1, 1), EndDate = new DateOnly(2026, 5, 1) };
+        var second = new TblSemester { Name = "Semester 2", StartDate = new DateOnly(2026, 6, 1), EndDate = new DateOnly(2026, 10, 1) };
+        _context.TblModules.AddRange(
+            new TblModule { Name = "Calculus I", ModuleCode = "MTH101", Semester = first },
+            new TblModule { Name = "Calculus II", ModuleCode = "MTH102", Semester = first },
+            new TblModule { Name = "Calculus III", ModuleCode = "MTH103", Semester = second },
+            new TblModule { Name = "Physics", ModuleCode = "PHY101", Semester = first });
+        await _context.SaveChangesAsync();
+
+        // Act
+        var result = await _service.GetAllModulesAsync(new GetModulesRequest { Search = "calculus", SemesterId = first.Id, PageSize = 1 });
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Calculus I", Assert.Single(result.Data!.Data).Name);
+        Assert.Equal(2, result.Data!.Pagination.TotalCount);
     }
 
     #endregion

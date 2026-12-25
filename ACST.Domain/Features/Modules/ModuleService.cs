@@ -71,7 +71,7 @@ public sealed class ModuleService : IModuleService
     }
 
     #region Get All Modules
-    public async Task<Result<PagedResult<ModuleDto>>> GetAllModulesAsync(PaginationRequest request, long? semesterId = null, CancellationToken cancellationToken = default)
+    public async Task<Result<PagedResult<ModuleDto>>> GetAllModulesAsync(GetModulesRequest request, CancellationToken cancellationToken = default)
     {
         if (request is null)
         {
@@ -84,10 +84,12 @@ public sealed class ModuleService : IModuleService
             var pageSize = request.PageSize.NormalizePageSize();
             var query = ActiveModuleQuery;
 
-            if (semesterId.HasValue)
+            if (request.SemesterId is long semesterId)
             {
-                query = query.Where(m => m.SemesterId == semesterId.Value);
+                query = query.Where(m => m.SemesterId == semesterId);
             }
+
+            query = query.WhereMatchesTerm(request.Search, _context.Database.IsNpgsql());
 
             int totalCount = await query.CountAsync(cancellationToken);
             if (totalCount == 0)

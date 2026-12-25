@@ -2,8 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using ACST.Domain.DTOs.RecurringSchedule;
+using ACST.Shared;
 
 namespace ACST.Domain.DTOs.Module;
+
+public sealed class GetModulesRequest : PaginationRequest
+{
+    public long? SemesterId { get; set; }
+
+    public string? Search { get; set; }
+}
 
 public sealed record ModuleDto
 {

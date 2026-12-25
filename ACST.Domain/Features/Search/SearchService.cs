@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using ACST.Database.ApplicationDbContextModels.Models;
 using ACST.Domain.DTOs.Search;
+using ACST.Domain.Features.Modules;
 using ACST.Shared;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -62,25 +63,7 @@ public sealed class SearchService(
             if (searchRequest is not null)
             {
                 bool isNpgsql = context.Database.IsNpgsql();
-                if (!string.IsNullOrWhiteSpace(searchRequest.Name))
-                {
-                    var term = searchRequest.Name.Trim();
-                    if (isNpgsql)
-                    {
-                        var pattern = $"%{term}%";
-                        query = query.Where(m =>
-                            EF.Functions.ILike(m.Name, pattern) ||
-                            EF.Functions.ILike(m.ModuleCode, pattern) ||
-                            (m.TeacherName != null && EF.Functions.ILike(m.TeacherName, pattern)));
-                    }
-                    else
-                    {
-                        query = query.Where(m =>
-                            m.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                            m.ModuleCode.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                            (m.TeacherName != null && m.TeacherName.Contains(term, StringComparison.OrdinalIgnoreCase)));
-                    }
-                }
+                query = query.WhereMatchesTerm(searchRequest.Name, isNpgsql);
                 if (!string.IsNullOrWhiteSpace(searchRequest.ModuleCode))
                 {
                     var code = searchRequest.ModuleCode.Trim();

@@ -14,9 +14,9 @@ public sealed class ModulesController(IModuleService moduleService) : Controller
 {
     [HttpGet]
     [HasPermission(Permissions.Modules.View)]
-    public async Task<IActionResult> GetAll([FromQuery] PaginationRequest request, long? semesterId = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetAll([FromQuery] GetModulesRequest request, CancellationToken cancellationToken = default)
     {
-        var result = await moduleService.GetAllModulesAsync(request, semesterId, cancellationToken);
+        var result = await moduleService.GetAllModulesAsync(request, cancellationToken);
         return result.IsSuccess ? Ok(result) : MapError(result);
     }
 

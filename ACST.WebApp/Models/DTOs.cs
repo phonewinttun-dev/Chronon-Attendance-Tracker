@@ -247,18 +247,6 @@ public class ApiResult
     public string Message { get; set; } = string.Empty;
 }
 
-public class SearchModuleDto
-{
-    public long Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string ModuleCode { get; set; } = string.Empty;
-    public string TeacherName { get; set; } = string.Empty;
-    public long? SemesterId { get; set; }
-    public string? SemesterName { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
-}
-
 public class SearchSemesterDto
 {
     public long Id { get; set; }
