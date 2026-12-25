@@ -6,7 +6,7 @@
             </button>
             <h2 class="text-base font-black text-foreground tracking-tight font-sans">Edit Module</h2>
         </div>
-        <button type="button" class="text-muted-foreground hover:text-foreground text-xs font-bold font-mono cursor-pointer" @onclick="OnCancel">Cancel</button>
+        <button type="button" class="touch-target px-2 py-1 text-muted-foreground hover:text-foreground text-xs font-bold font-mono cursor-pointer" @onclick="OnCancel">Cancel</button>
     </div>
 
     <EditForm Model="@Model" OnValidSubmit="OnSave">
@@ -14,20 +14,23 @@
 
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
             <div>
-                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Name</label>
-                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.Name" placeholder="e.g. Introduction to CS" />
+                <label for="edit-module-name" class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Name</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.Name" id="edit-module-name" placeholder="e.g. Introduction to CS" />
+                <ValidationMessage For="@(() => Model.Name)" class="text-xs font-mono text-destructive mt-1 block" />
             </div>
             <div>
-                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Code</label>
-                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.ModuleCode" placeholder="e.g. CS-101" />
+                <label for="edit-module-code" class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Code</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.ModuleCode" id="edit-module-code" placeholder="e.g. CS-101" />
+                <ValidationMessage For="@(() => Model.ModuleCode)" class="text-xs font-mono text-destructive mt-1 block" />
             </div>
             <div>
-                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Teacher Name</label>
-                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.TeacherName" placeholder="e.g. John Doe" />
+                <label for="edit-module-teacher" class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Teacher Name</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.TeacherName" id="edit-module-teacher" placeholder="e.g. John Doe" />
+                <ValidationMessage For="@(() => Model.TeacherName)" class="text-xs font-mono text-destructive mt-1 block" />
             </div>
             <div>
-                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Semester</label>
-                <CustomSelect TValue="string" Value="SemesterIdStr" ValueChanged="SemesterIdStrChanged" Placeholder="Select Semester (Optional)...">
+                <label for="edit-module-semester" class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Semester</label>
+                <CustomSelect TValue="string" Value="SemesterIdStr" ValueChanged="SemesterIdStrChanged" Id="edit-module-semester" AriaLabel="Semester" Placeholder="Select Semester (Optional)...">
                     <CustomSelectOption TValue="string" Value='""' Text="Select Semester (Optional)..." />
                     @if (Semesters is not null)
                     {
@@ -43,7 +46,6 @@
         <div class="mt-6 border-t-2 border-border/40 pt-4 mb-6">
             <h3 class="text-sm font-black text-foreground mb-4 font-sans">Schedules</h3>
             <ModuleScheduleEditor Schedules="@Schedules"
-                                  ValidationStates="@ValidationStates"
                                   Semester="@SelectedSemester"
                                   OnAdd="OnAddSchedule"
                                   OnRemove="OnRemoveSchedule"
@@ -65,7 +67,6 @@
     [Parameter] public List<SemesterDto>? Semesters { get; set; }
     [Parameter] public SemesterDto? SelectedSemester { get; set; }
     [Parameter] public List<ScheduleEntryFormModel> Schedules { get; set; } = [];
-    [Parameter] public List<ScheduleValidationState> ValidationStates { get; set; } = [];
     [Parameter] public bool IsSubmitting { get; set; }
     [Parameter] public EventCallback OnAddSchedule { get; set; }
     [Parameter] public EventCallback<int> OnRemoveSchedule { get; set; }

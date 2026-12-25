@@ -1,20 +1,22 @@
 @if (!Schedules.Any())
 {
-    <p class="text-xs text-muted-foreground italic mb-4 font-mono">No schedules added yet. Click the button below to add a schedule.</p>
+    <p class="text-xs text-muted-foreground italic mb-4 font-mono">No time slots yet. Add one to set when this class meets.</p>
 }
 else
 {
+    // Worked out here so errors update as soon as a field in this editor changes.
+    var validationStates = ScheduleUiHelper.ValidateAndCheckConflicts(Schedules, Semester?.StartDate, Semester?.EndDate);
     <div class="space-y-3 mb-4">
         @for (int i = 0; i < Schedules.Count; i++)
         {
             var index = i;
             var sch = Schedules[i];
-            var valState = i < ValidationStates.Count ? ValidationStates[i] : new ScheduleValidationState();
-            <div class="bg-muted/20 p-3.5 rounded-xl border-2 @(valState.HasErrors ? "border-destructive/60 bg-destructive/5" : "border-border") shadow-neo-sm space-y-3">
+            var valState = validationStates[i];
+            <div @key="sch" class="bg-muted/20 p-3.5 rounded-xl border-2 @(valState.HasErrors ? "border-destructive/60 bg-destructive/5" : "border-border") shadow-neo-sm space-y-3">
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                     <div>
-                        <label class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">Day of Week</label>
-                        <CustomSelect TValue="short" @bind-Value="sch.DayOfWeek" Size="sm">
+                        <label for="@($"schedule-{index}-day")" class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">Day of Week</label>
+                        <CustomSelect TValue="short" @bind-Value="sch.DayOfWeek" Id="@($"schedule-{index}-day")" AriaLabel="Day of week">
                             <CustomSelectOption TValue="short" Value="@((short)1)" Text="Monday" />
                             <CustomSelectOption TValue="short" Value="@((short)2)" Text="Tuesday" />
                             <CustomSelectOption TValue="short" Value="@((short)3)" Text="Wednesday" />
@@ -25,18 +27,18 @@ else
                         </CustomSelect>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">Start Time</label>
+                        <label for="@($"schedule-{index}-start")" class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">Start Time</label>
                         <TimePicker @bind-Value="sch.StartTime" Id="@($"schedule-{index}-start")" AriaLabel="Start time" HasError="valState.HasTimeError" />
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">End Time</label>
+                        <label for="@($"schedule-{index}-end")" class="block text-xs font-bold text-foreground mb-1 font-mono uppercase tracking-wider">End Time</label>
                         <TimePicker @bind-Value="sch.EndTime" Id="@($"schedule-{index}-end")" AriaLabel="End time" HasError="valState.HasTimeError" />
                     </div>
                     <div class="flex justify-end">
                         <button type="button"
-                                class="neo-btn-destructive px-3 py-2 rounded-lg text-xs font-bold shadow-neo-sm w-full md:w-auto cursor-pointer"
+                                class="neo-btn bg-card text-destructive !border-destructive hover:bg-muted px-3 h-9 rounded-lg text-xs font-bold shadow-neo-sm cursor-pointer"
                                 @onclick="() => OnRemove.InvokeAsync(index)"
-                                aria-label="Remove schedule">
+                                aria-label="Remove time slot">
                             Remove
                         </button>
                     </div>
@@ -44,15 +46,17 @@ else
 
                 <div class="pt-2.5 border-t border-border/40 space-y-2.5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <label class="text-xs font-bold text-foreground font-mono uppercase tracking-wider">Schedule Scope</label>
-                        <div class="inline-flex p-0.5 bg-muted rounded-lg border-2 border-border shadow-neo-sm" role="radiogroup" aria-label="Schedule scope">
+                        <span class="text-xs font-bold text-foreground font-mono uppercase tracking-wider">Schedule Scope</span>
+                        <div class="inline-flex p-0.5 bg-muted rounded-lg border-2 border-border shadow-neo-sm" role="group" aria-label="Schedule scope">
                             <button type="button"
-                                    class="px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(!sch.IsCustomRange ? "bg-card text-foreground shadow-neo-sm border border-border" : "text-muted-foreground hover:text-foreground")"
+                                    class="touch-target px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(!sch.IsCustomRange ? "bg-card text-foreground shadow-neo-sm border border-border" : "text-muted-foreground hover:text-foreground")"
+                                    aria-pressed="@(!sch.IsCustomRange ? "true" : "false")"
                                     @onclick="() => OnToggleScope.InvokeAsync((sch, false))">
                                 Full Semester
                             </button>
                             <button type="button"
-                                    class="px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(sch.IsCustomRange ? "bg-card text-foreground shadow-neo-sm border border-border" : "text-muted-foreground hover:text-foreground")"
+                                    class="touch-target px-2.5 py-1 text-xs font-mono font-bold rounded-md transition-all cursor-pointer @(sch.IsCustomRange ? "bg-card text-foreground shadow-neo-sm border border-border" : "text-muted-foreground hover:text-foreground")"
+                                    aria-pressed="@(sch.IsCustomRange ? "true" : "false")"
                                     @onclick="() => OnToggleScope.InvokeAsync((sch, true))">
                                 Custom Date Range
                             </button>
@@ -67,7 +71,7 @@ else
                                 <span class="text-xs font-mono text-muted-foreground">
                                     @if (Semester is not null)
                                     {
-                                        <span>Active for full semester: <strong>@Semester.StartDate.ToString("MMM dd, yyyy")</strong> to <strong>@Semester.EndDate.ToString("MMM dd, yyyy")</strong></span>
+                                        <span>Active for full semester: <strong>@Semester.StartDate.ToString("dd-MM-yyyy")</strong> to <strong>@Semester.EndDate.ToString("dd-MM-yyyy")</strong></span>
                                     }
                                     else
                                     {
@@ -82,7 +86,7 @@ else
                     {
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-xs font-bold text-muted-foreground mb-1 font-mono uppercase tracking-wider flex items-center justify-between">
+                                <label for="@($"schedule-{index}-from")" class="block text-xs font-bold text-muted-foreground mb-1 font-mono uppercase tracking-wider flex items-center justify-between">
                                     <span>Effective Start Date</span>
                                     <span class="text-[10px] text-muted-foreground bg-card px-1.5 py-0.5 rounded border border-border">Optional</span>
                                 </label>
@@ -92,11 +96,12 @@ else
                                        class="w-full p-2 bg-background border-2 @(valState.HasDateError ? "border-destructive focus:ring-destructive" : "border-border focus:ring-primary") rounded-lg text-foreground text-xs font-mono font-bold shadow-neo-sm focus:outline-none focus:ring-2"
                                        value="@(sch.EffectiveStartDate?.ToString("yyyy-MM-dd") ?? string.Empty)"
                                        @onchange="@(e => sch.EffectiveStartDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateOnly.Parse(e.Value.ToString()!))"
+                                       id="@($"schedule-{index}-from")"
                                        aria-label="Effective start date"
                                        aria-invalid="@(valState.HasDateError ? "true" : "false")" />
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-muted-foreground mb-1 font-mono uppercase tracking-wider flex items-center justify-between">
+                                <label for="@($"schedule-{index}-to")" class="block text-xs font-bold text-muted-foreground mb-1 font-mono uppercase tracking-wider flex items-center justify-between">
                                     <span>Effective End Date</span>
                                     <span class="text-[10px] text-muted-foreground bg-card px-1.5 py-0.5 rounded border border-border">Optional</span>
                                 </label>
@@ -106,13 +111,14 @@ else
                                        class="w-full p-2 bg-background border-2 @(valState.HasDateError ? "border-destructive focus:ring-destructive" : "border-border focus:ring-primary") rounded-lg text-foreground text-xs font-mono font-bold shadow-neo-sm focus:outline-none focus:ring-2"
                                        value="@(sch.EffectiveEndDate?.ToString("yyyy-MM-dd") ?? string.Empty)"
                                        @onchange="@(e => sch.EffectiveEndDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateOnly.Parse(e.Value.ToString()!))"
+                                       id="@($"schedule-{index}-to")"
                                        aria-label="Effective end date"
                                        aria-invalid="@(valState.HasDateError ? "true" : "false")" />
                             </div>
                         </div>
                         @if (Semester is not null)
                         {
-                            <p class="text-[11px] font-mono text-muted-foreground">Semester window: @Semester.StartDate.ToString("MMM dd, yyyy") to @Semester.EndDate.ToString("MMM dd, yyyy")</p>
+                            <p class="text-[11px] font-mono text-muted-foreground">Semester window: @Semester.StartDate.ToString("dd-MM-yyyy") to @Semester.EndDate.ToString("dd-MM-yyyy")</p>
                         }
                     }
 
@@ -137,15 +143,16 @@ else
     </div>
 }
 
-<button type="button"
-        class="neo-btn bg-card text-foreground border-2 border-border px-3 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer"
-        @onclick="OnAdd">
-    + Add Schedule
-</button>
+<div class="flex justify-end">
+    <button type="button"
+            class="neo-btn bg-card text-foreground border-2 border-border px-3 py-2 rounded-xl text-xs font-bold shadow-neo-sm hover:bg-muted cursor-pointer"
+            @onclick="OnAdd">
+        + Add time slot
+    </button>
+</div>
 
 @code {
     [Parameter, EditorRequired] public List<ScheduleEntryFormModel> Schedules { get; set; } = [];
-    [Parameter] public List<ScheduleValidationState> ValidationStates { get; set; } = [];
     [Parameter] public SemesterDto? Semester { get; set; }
     [Parameter] public EventCallback OnAdd { get; set; }
     [Parameter] public EventCallback<int> OnRemove { get; set; }

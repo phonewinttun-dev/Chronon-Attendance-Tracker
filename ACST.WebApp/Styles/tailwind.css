@@ -457,6 +457,11 @@
   }
 }
 
+/* Outside the layers so it wins over the border utility classes on inputs. */
+input.invalid {
+  border-color: var(--accent-danger);
+}
+
 @media (pointer: coarse) {
   .neo-btn,
   .touch-target {

@@ -6,20 +6,23 @@
 
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
             <div>
-                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Name</label>
-                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.Name" placeholder="e.g. Introduction to CS" />
+                <label for="create-module-name" class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Name</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.Name" id="create-module-name" placeholder="e.g. Introduction to CS" />
+                <ValidationMessage For="@(() => Model.Name)" class="text-xs font-mono text-destructive mt-1 block" />
             </div>
             <div>
-                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Code</label>
-                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.ModuleCode" placeholder="e.g. CS-101" />
+                <label for="create-module-code" class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Module Code</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.ModuleCode" id="create-module-code" placeholder="e.g. CS-101" />
+                <ValidationMessage For="@(() => Model.ModuleCode)" class="text-xs font-mono text-destructive mt-1 block" />
             </div>
             <div>
-                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Teacher Name</label>
-                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.TeacherName" placeholder="e.g. John Doe" />
+                <label for="create-module-teacher" class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Teacher Name</label>
+                <InputText class="w-full p-2.5 bg-background border-2 border-border rounded-lg text-foreground font-mono font-bold text-xs shadow-neo-sm focus:outline-none focus:ring-2 focus:ring-primary" @bind-Value="Model.TeacherName" id="create-module-teacher" placeholder="e.g. John Doe" />
+                <ValidationMessage For="@(() => Model.TeacherName)" class="text-xs font-mono text-destructive mt-1 block" />
             </div>
             <div>
-                <label class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Semester</label>
-                <CustomSelect TValue="string" Value="SemesterIdStr" ValueChanged="SemesterIdStrChanged" Placeholder="Optional" Class="min-h-[38px]">
+                <label for="create-module-semester" class="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider font-mono">Semester</label>
+                <CustomSelect TValue="string" Value="SemesterIdStr" ValueChanged="SemesterIdStrChanged" Id="create-module-semester" AriaLabel="Semester" Placeholder="Optional" Class="min-h-[38px]">
                     <CustomSelectOption TValue="string" Value='""' Text="Optional" />
                     @if (Semesters is not null)
                     {
@@ -35,20 +38,21 @@
         <div class="mt-6 border-t-2 border-border/40 pt-4 mb-6">
             <h3 class="text-sm font-black text-foreground mb-4 font-sans">Schedules</h3>
             <ModuleScheduleEditor Schedules="@Schedules"
-                                  ValidationStates="@ValidationStates"
                                   Semester="@SelectedSemester"
                                   OnAdd="OnAddSchedule"
                                   OnRemove="OnRemoveSchedule"
                                   OnToggleScope="OnToggleScope" />
         </div>
 
+        @if (Schedules.Any())
+        {
+            <SessionGenerationOptions GenerateSessions="GenerateSessions"
+                                      GenerateSessionsChanged="GenerateSessionsChanged"
+                                      SyncWithGoogleCalendar="SyncWithGoogleCalendar"
+                                      SyncWithGoogleCalendarChanged="SyncWithGoogleCalendarChanged" />
+        }
+
         <div class="flex items-center justify-end gap-3">
-            @if (Schedules.Any())
-            {
-                <button type="button" class="neo-btn-secondary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" @onclick="OnGenerateSessions" disabled="@IsSubmitting">
-                    Generate Sessions
-                </button>
-            }
             <button type="submit" class="neo-btn-primary px-4 py-2 rounded-xl text-xs font-black shadow-neo uppercase tracking-wider disabled:opacity-50 cursor-pointer" disabled="@IsSubmitting">
                 @(IsSubmitting ? "Creating..." : "Create Module")
             </button>
@@ -63,11 +67,13 @@
     [Parameter] public List<SemesterDto>? Semesters { get; set; }
     [Parameter] public SemesterDto? SelectedSemester { get; set; }
     [Parameter] public List<ScheduleEntryFormModel> Schedules { get; set; } = [];
-    [Parameter] public List<ScheduleValidationState> ValidationStates { get; set; } = [];
     [Parameter] public bool IsSubmitting { get; set; }
     [Parameter] public EventCallback OnAddSchedule { get; set; }
     [Parameter] public EventCallback<int> OnRemoveSchedule { get; set; }
     [Parameter] public EventCallback<(ScheduleEntryFormModel Schedule, bool IsCustom)> OnToggleScope { get; set; }
     [Parameter] public EventCallback OnCreate { get; set; }
-    [Parameter] public EventCallback OnGenerateSessions { get; set; }
+    [Parameter] public bool GenerateSessions { get; set; }
+    [Parameter] public EventCallback<bool> GenerateSessionsChanged { get; set; }
+    [Parameter] public bool SyncWithGoogleCalendar { get; set; }
+    [Parameter] public EventCallback<bool> SyncWithGoogleCalendarChanged { get; set; }
 }

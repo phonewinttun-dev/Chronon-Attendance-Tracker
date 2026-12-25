@@ -81,13 +81,13 @@
                       Semesters="@_semesters"
                       SelectedSemester="@GetNewModuleSemester()"
                       Schedules="@_newModuleSchedules"
-                      ValidationStates="@GetNewModuleValidationStates()"
                       IsSubmitting="@_isSubmitting"
                       OnAddSchedule="AddNewModuleSchedule"
                       OnRemoveSchedule="RemoveNewModuleSchedule"
                       OnToggleScope="@(args => ToggleScheduleScope(args.Schedule, args.IsCustom))"
-                      OnCreate="OnCreateModuleClicked"
-                      OnGenerateSessions="OnGenerateSessionsClicked" />
+                      @bind-GenerateSessions="_generateSessions"
+                      @bind-SyncWithGoogleCalendar="_syncWithGoogleCalendar"
+                      OnCreate="CreateModule" />
 }
 
 @if (_selectedModuleId > 0)
@@ -98,14 +98,14 @@
                               Semesters="@_semesters"
                               SelectedSemester="@_selectedSemester"
                               Schedules="@_assignSchedules"
-                              ValidationStates="@GetAssignValidationStates()"
                               IsSubmitting="@_isSubmittingSchedule"
                               OnDeleteExistingSchedule="OpenDeleteScheduleConfirm"
                               OnAddSchedule="AddAssignSchedule"
                               OnRemoveSchedule="RemoveAssignSchedule"
                               OnToggleScope="@(args => ToggleScheduleScope(args.Schedule, args.IsCustom))"
-                              OnAddClicked="OnAddScheduleClicked"
-                              OnGenerateSessions="OnGenerateSessionsClickedForAssign"
+                              @bind-GenerateSessions="_generateSessions"
+                              @bind-SyncWithGoogleCalendar="_syncWithGoogleCalendar"
+                              OnAddClicked="CreateSchedule"
                               OnCancel="CancelScheduleForm" />
 }
 
@@ -116,7 +116,6 @@
                     Semesters="@_semesters"
                     SelectedSemester="@GetEditModuleSemester()"
                     Schedules="@_editModuleSchedules"
-                    ValidationStates="@GetEditModuleValidationStates()"
                     IsSubmitting="@_isSubmittingEdit"
                     OnAddSchedule="AddEditModuleSchedule"
                     OnRemoveSchedule="RemoveEditModuleSchedule"
@@ -451,51 +450,6 @@
                OnConfirm="ConfirmDeleteSchedule"
                OnCancel="CancelDeleteSchedule" />
 
-<ConfirmDialog IsVisible="@_showCreateModuleConfirm"
-               Title="Generate Sessions?"
-               Message="Do you want to generate class sessions for this module now?"
-               SecondaryText="No"
-               ConfirmText="Yes"
-               OnCancel="CancelCreateModuleConfirm"
-               OnSecondary="ConfirmCreateModuleNo"
-               OnConfirm="ConfirmCreateModuleYes" />
-
-<ConfirmDialog IsVisible="@_showGenerateSessionsConfirm"
-               Title="Generate Class Sessions?"
-               Message="Confirm the generation of class sessions for this module. Would you also like to sync them with Google Calendar?"
-               SecondaryText="Generate Sessions"
-               ConfirmText="Sync with Google Calendar"
-               OnCancel="CancelGenerateSessionsConfirm"
-               OnSecondary="ConfirmGenerateSessionsOnly"
-               OnConfirm="ConfirmGenerateSessionsAndSync" />
-
-<ConfirmDialog IsVisible="@_showAddScheduleConfirm"
-               Title="Generate Sessions?"
-               Message="Are you sure you want to add this schedule? Would you also like to generate class sessions for this schedule now?"
-               SecondaryText="No (Add Only)"
-               ConfirmText="Yes"
-               OnCancel="CancelAddScheduleConfirm"
-               OnSecondary="ConfirmAddScheduleNo"
-               OnConfirm="ConfirmAddScheduleYes" />
-
-<ConfirmDialog IsVisible="@_showGenerateSessionsConfirmForAssign"
-               Title="Generate Class Sessions?"
-               Message="Are you sure you want to generate class sessions? Or do you only want to add the schedule without generating sessions?"
-               SecondaryText="Only Add Schedule"
-               ConfirmText="Generate Sessions"
-               OnCancel="CancelGenerateSessionsConfirmForAssign"
-               OnSecondary="ConfirmGenerateSessionsOnlyForAssign"
-               OnConfirm="ConfirmGenerateSessionsYesForAssign" />
-
-<ConfirmDialog IsVisible="@_showAddScheduleGenerateConfirm"
-               Title="Generate Class Sessions?"
-               Message="Confirm the generation of class sessions for this schedule. Would you also like to sync them with Google Calendar?"
-               SecondaryText="Generate Sessions"
-               ConfirmText="Sync with Google Calendar"
-               OnCancel="CancelAddScheduleGenerateConfirm"
-               OnSecondary="ConfirmAddScheduleGenerateOnly"
-               OnConfirm="ConfirmAddScheduleGenerateAndSync" />
-
 <ConfirmDialog IsVisible="@_showDeleteModuleConfirm"
                Title="Delete Module?"
                Message="Are you sure you want to delete this module? This action will also delete all associated class sessions and timetables, and cannot be undone."
@@ -528,11 +482,8 @@
     private bool _showCreateForm = false;
     private bool _isSubmitting = false;
     private bool _isSubmittingSchedule = false;
-    private bool _showCreateModuleConfirm = false;
-    private bool _showGenerateSessionsConfirm = false;
-    private bool _showAddScheduleConfirm = false;
-    private bool _showAddScheduleGenerateConfirm = false;
-    private bool _showGenerateSessionsConfirmForAssign = false;
+    private bool _generateSessions = true;
+    private bool _syncWithGoogleCalendar = false;
     private string _searchTerm = string.Empty;
 
     private bool _showDeleteModuleConfirm = false;
@@ -667,6 +618,12 @@
         await LoadData();
     }
 
+    private void ResetSessionGenerationOptions()
+    {
+        _generateSessions = true;
+        _syncWithGoogleCalendar = false;
+    }
+
     private void ToggleCreateForm()
     {
         _showCreateForm = !_showCreateForm;
@@ -677,6 +634,7 @@
             _showEditForm = false;
             _editingModuleId = 0;
             _newModuleSchedules.Clear();
+            ResetSessionGenerationOptions();
         }
     }
     
@@ -685,11 +643,14 @@
         _selectedModuleId = mod.Id;
         _selectedModuleName = mod.Name;
         _selectedModule = mod;
-        _selectedSemesterId = 0;
         _showCreateForm = false;
         _showEditForm = false;
         _editingModuleId = 0;
+        ResetSessionGenerationOptions();
+
+        // Setting the semester adds the first time slot, so the list must be reset before it.
         _assignSchedules = new();
+        _selectedSemesterId = _semesters?.FirstOrDefault(s => s.Id == mod.SemesterId)?.Id ?? 0;
     }
     
     private void CancelScheduleForm()
@@ -730,7 +691,7 @@
     {
         if (!_newModule.SemesterId.HasValue)
         {
-            await Toast.Warning("Semester Required", "Please select a semester first before adding schedules.");
+            await Toast.Warning("Semester Required", "Please select a semester before adding a time slot.");
             return;
         }
 
@@ -755,7 +716,7 @@
     {
         if (!_editModule.SemesterId.HasValue)
         {
-            await Toast.Warning("Semester Required", "Please select a semester first before adding schedules.");
+            await Toast.Warning("Semester Required", "Please select a semester before adding a time slot.");
             return;
         }
 
@@ -780,7 +741,7 @@
     {
         if (_selectedSemesterId == 0)
         {
-            await Toast.Warning("Semester Required", "Please select a semester first before adding schedules.");
+            await Toast.Warning("Semester Required", "Please select a semester before adding a time slot.");
             return;
         }
 
@@ -889,6 +850,8 @@
         _isSubmitting = true;
 
         _newModule.Schedules = _newModuleSchedules.Select(s => s.ToCreateRequest()).ToList();
+        _newModule.GenerateSessions = _generateSessions && _newModuleSchedules.Count > 0;
+        _newModule.SyncWithGoogleCalendar = _newModule.GenerateSessions && _syncWithGoogleCalendar;
 
         try
         {
@@ -985,7 +948,7 @@
         }
     }
     
-    private async Task CreateSchedule(bool generateSessions, bool syncWithGoogleCalendar)
+    private async Task CreateSchedule()
     {
         if (_selectedSemesterId == 0)
         {
@@ -995,7 +958,7 @@
 
         if (!_assignSchedules.Any())
         {
-            await Toast.Warning("Schedule Required", "Please add at least one schedule.");
+            await Toast.Warning("Time Slot Required", "Please add at least one time slot.");
             return;
         }
 
@@ -1017,8 +980,8 @@
             foreach (var sch in _assignSchedules)
             {
                 var req = sch.ToCreateRequest();
-                req.GenerateSessions = generateSessions;
-                req.SyncWithGoogleCalendar = syncWithGoogleCalendar;
+                req.GenerateSessions = _generateSessions;
+                req.SyncWithGoogleCalendar = _syncWithGoogleCalendar;
 
                 var response = await Http.PostAsJsonAsync($"api/modules/{_selectedModuleId}/recurring-schedules/{_selectedSemesterId}", req);
                 if (!response.IsSuccessStatusCode)
@@ -1062,107 +1025,6 @@
         {
             _isSubmittingSchedule = false;
         }
-    }
-
-    private async Task OnAddScheduleClicked()
-    {
-        if (_selectedSemesterId == 0)
-        {
-            await Toast.Warning("Semester Required", "Please select a semester.");
-            return;
-        }
-
-        if (!_assignSchedules.Any())
-        {
-            await Toast.Warning("Schedule Required", "Please add at least one schedule.");
-            return;
-        }
-
-        var valStates = GetAssignValidationStates();
-        if (valStates.Any(s => s.HasErrors))
-        {
-            var firstError = valStates.FirstOrDefault(s => s.HasErrors);
-            await Toast.Warning("Validation Error", firstError?.TimeErrorMessage ?? firstError?.DateErrorMessage ?? firstError?.ConflictMessage ?? "Please resolve schedule validation errors.");
-            return;
-        }
-
-        _showAddScheduleConfirm = true;
-    }
-
-    private void CancelAddScheduleConfirm()
-    {
-        _showAddScheduleConfirm = false;
-    }
-
-    private async Task ConfirmAddScheduleNo()
-    {
-        _showAddScheduleConfirm = false;
-        await CreateSchedule(false, false);
-    }
-
-    private void ConfirmAddScheduleYes()
-    {
-        _showAddScheduleConfirm = false;
-        _showAddScheduleGenerateConfirm = true;
-    }
-
-    private async Task OnGenerateSessionsClickedForAssign()
-    {
-        if (_selectedSemesterId == 0)
-        {
-            await Toast.Warning("Semester Required", "Please select a semester.");
-            return;
-        }
-
-        if (!_assignSchedules.Any())
-        {
-            await Toast.Warning("Schedule Required", "Please add at least one schedule.");
-            return;
-        }
-
-        var valStates = GetAssignValidationStates();
-        if (valStates.Any(s => s.HasErrors))
-        {
-            var firstError = valStates.FirstOrDefault(s => s.HasErrors);
-            await Toast.Warning("Validation Error", firstError?.TimeErrorMessage ?? firstError?.DateErrorMessage ?? firstError?.ConflictMessage ?? "Please resolve schedule validation errors.");
-            return;
-        }
-
-        _showGenerateSessionsConfirmForAssign = true;
-    }
-
-    private void CancelGenerateSessionsConfirmForAssign()
-    {
-        _showGenerateSessionsConfirmForAssign = false;
-    }
-
-    private async Task ConfirmGenerateSessionsOnlyForAssign()
-    {
-        _showGenerateSessionsConfirmForAssign = false;
-        await CreateSchedule(false, false);
-    }
-
-    private void ConfirmGenerateSessionsYesForAssign()
-    {
-        _showGenerateSessionsConfirmForAssign = false;
-        _showAddScheduleGenerateConfirm = true;
-    }
-
-    private void CancelAddScheduleGenerateConfirm()
-    {
-        _showAddScheduleGenerateConfirm = false;
-    }
-
-    private async Task ConfirmAddScheduleGenerateOnly()
-    {
-        _showAddScheduleGenerateConfirm = false;
-        await CreateSchedule(true, false);
-    }
-
-    private async Task ConfirmAddScheduleGenerateAndSync()
-    {
-        _showAddScheduleGenerateConfirm = false;
-        await CreateSchedule(true, true);
     }
 
     private async Task DeleteModule(long id)
@@ -1279,80 +1141,6 @@
         var id = _moduleIdToDelete;
         CancelDeleteModule();
         await DeleteModule(id);
-    }
-
-    private async Task OnCreateModuleClicked()
-    {
-        var valStates = GetNewModuleValidationStates();
-        if (valStates.Any(s => s.HasErrors))
-        {
-            var firstError = valStates.FirstOrDefault(s => s.HasErrors);
-            await Toast.Warning("Validation Error", firstError?.TimeErrorMessage ?? firstError?.DateErrorMessage ?? firstError?.ConflictMessage ?? "Please resolve schedule validation errors.");
-            return;
-        }
-
-        if (_newModuleSchedules.Any())
-        {
-            _showCreateModuleConfirm = true;
-        }
-        else
-        {
-            _newModule.GenerateSessions = false;
-            _newModule.SyncWithGoogleCalendar = false;
-            await CreateModule();
-        }
-    }
-
-    private void CancelCreateModuleConfirm()
-    {
-        _showCreateModuleConfirm = false;
-    }
-
-    private void ConfirmCreateModuleYes()
-    {
-        _showCreateModuleConfirm = false;
-        _showGenerateSessionsConfirm = true;
-    }
-
-    private async Task ConfirmCreateModuleNo()
-    {
-        _showCreateModuleConfirm = false;
-        _newModule.GenerateSessions = false;
-        _newModule.SyncWithGoogleCalendar = false;
-        await CreateModule();
-    }
-
-    private async Task OnGenerateSessionsClicked()
-    {
-        var valStates = GetNewModuleValidationStates();
-        if (valStates.Any(s => s.HasErrors))
-        {
-            var firstError = valStates.FirstOrDefault(s => s.HasErrors);
-            await Toast.Warning("Validation Error", firstError?.TimeErrorMessage ?? firstError?.DateErrorMessage ?? firstError?.ConflictMessage ?? "Please resolve schedule validation errors.");
-            return;
-        }
-        _showGenerateSessionsConfirm = true;
-    }
-
-    private void CancelGenerateSessionsConfirm()
-    {
-        _showGenerateSessionsConfirm = false;
-    }
-
-    private async Task ConfirmGenerateSessionsOnly()
-    {
-        _showGenerateSessionsConfirm = false;
-        _newModule.GenerateSessions = true;
-        _newModule.SyncWithGoogleCalendar = false;
-        await CreateModule();
-    }
-
-    private async Task ConfirmGenerateSessionsAndSync()
-    {
-        _showGenerateSessionsConfirm = false;
-        _newModule.GenerateSessions = true;
-        _newModule.SyncWithGoogleCalendar = true;
-        await CreateModule();
     }
 
     private string GetDayOfWeekName(short dayOfWeek)

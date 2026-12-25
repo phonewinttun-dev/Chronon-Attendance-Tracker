@@ -164,17 +164,17 @@ public static class ScheduleUiHelper
             else if (semesterStartDate.HasValue && effectiveStartDate.HasValue && effectiveStartDate.Value < semesterStartDate.Value)
             {
                 state.HasDateError = true;
-                state.DateErrorMessage = $"Effective start date cannot be before semester start ({semesterStartDate.Value:MMM dd, yyyy}).";
+                state.DateErrorMessage = $"Effective start date cannot be before semester start ({semesterStartDate.Value:dd-MM-yyyy}).";
             }
             else if (semesterEndDate.HasValue && effectiveEndDate.HasValue && effectiveEndDate.Value > semesterEndDate.Value)
             {
                 state.HasDateError = true;
-                state.DateErrorMessage = $"Effective end date cannot be after semester end ({semesterEndDate.Value:MMM dd, yyyy}).";
+                state.DateErrorMessage = $"Effective end date cannot be after semester end ({semesterEndDate.Value:dd-MM-yyyy}).";
             }
             else if (semesterEndDate.HasValue && effectiveStartDate.HasValue && effectiveStartDate.Value > semesterEndDate.Value)
             {
                 state.HasDateError = true;
-                state.DateErrorMessage = $"Effective start date cannot be after semester end ({semesterEndDate.Value:MMM dd, yyyy}).";
+                state.DateErrorMessage = $"Effective start date cannot be after semester end ({semesterEndDate.Value:dd-MM-yyyy}).";
             }
         }
 

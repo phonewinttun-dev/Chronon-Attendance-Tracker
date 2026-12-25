@@ -1,0 +1,29 @@
+<fieldset class="mb-6 flex flex-col sm:flex-row sm:justify-end gap-x-6 gap-y-2 text-xs font-mono font-bold text-foreground">
+    <legend class="sr-only">After saving</legend>
+    <label class="touch-target inline-flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" class="w-4 h-4 accent-primary cursor-pointer" @bind:get="GenerateSessions" @bind:set="SetGenerateSessionsAsync" />
+        Generate class sessions
+    </label>
+    <label class="touch-target inline-flex items-center gap-2 @(GenerateSessions ? "cursor-pointer" : "opacity-50 cursor-not-allowed")">
+        <input type="checkbox" class="w-4 h-4 accent-primary" disabled="@(!GenerateSessions)" @bind:get="SyncWithGoogleCalendar" @bind:set="SetSyncWithGoogleCalendarAsync" />
+        Sync with Google Calendar
+    </label>
+</fieldset>
+
+@code {
+    [Parameter] public bool GenerateSessions { get; set; }
+    [Parameter] public EventCallback<bool> GenerateSessionsChanged { get; set; }
+    [Parameter] public bool SyncWithGoogleCalendar { get; set; }
+    [Parameter] public EventCallback<bool> SyncWithGoogleCalendarChanged { get; set; }
+
+    private Task SetSyncWithGoogleCalendarAsync(bool isChecked) => SyncWithGoogleCalendarChanged.InvokeAsync(isChecked);
+
+    private async Task SetGenerateSessionsAsync(bool isChecked)
+    {
+        await GenerateSessionsChanged.InvokeAsync(isChecked);
+        if (!isChecked)
+        {
+            await SyncWithGoogleCalendarChanged.InvokeAsync(false);
+        }
+    }
+}
