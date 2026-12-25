@@ -213,6 +213,7 @@ Depth is achieved strictly through **Hard Offset Drop Shadows (zero blur)** and 
 - High-contrast border `border-2 border-black` / `border-[#3F3F46]`, `shadow-neo-sm`.
 - Focus state: `focus:outline-none focus:ring-2 focus:ring-[#A6FA53] focus:shadow-neo`.
 - Date picker calendar popup: Container with `border-2 border-black shadow-neo-lg`, date tiles with bold active selection.
+- Time picker (`TimePicker.razor`): use it for every time field. Users can type an exact time or open the clock button to pick hour, minute (5-minute steps) and AM/PM. The popup uses the same container style as the date picker.
 
 ### 5.3 Data Tables
 - Bold header row: `#FFD026` (Light) / `#272730` (Dark) with solid dividing line.

@@ -60,7 +60,7 @@ This document lists all of the HTTP endpoints defined within the project, detail
 
 | HTTP Verb | Route | Method | Required Permission | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `api/Modules` | `GetAll` | `Permissions.Modules.View` | Retrieves a paginated list of all modules, optionally filtered by semester ID. |
+| `GET` | `api/Modules` | `GetAll` | `Permissions.Modules.View` | Retrieves a paginated list of all modules, optionally filtered by `semesterId` and by `search` (matches name, code or teacher). Results always include schedules and attendance. |
 | `GET` | `api/Modules/{id}` | `GetById` | `Permissions.Modules.View` | Retrieves a specific module by its unique ID. |
 | `POST` | `api/Modules` | `Create` | `Permissions.Modules.Create` | Creates a new module. |
 | `PUT` | `api/Modules/{id}` | `Update` | `Permissions.Modules.Update` | Replaces/updates details of an existing module by its ID. |
